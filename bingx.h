@@ -1,0 +1,123 @@
+#ifndef BINGX_H
+#define BINGX_H
+
+#include <QObject>
+#include <QMetaEnum>
+#include <QtGlobal>
+#include <QDateTime>
+#include <QJsonDocument>
+#include <QJsonParseError>
+#include <QJsonObject>
+#include <QJsonArray>
+#include <QHash>
+#include <QHashIterator>
+#include <QMap>
+#include <QMapIterator>
+#include <QWebSocket>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QUrl>
+#include <QUrlQuery>
+#include <QMessageAuthenticationCode>
+#include <QSharedPointer>
+#include <QWeakPointer>
+#include <QString>
+#include <QStringLiteral>
+
+#include "IBroker.h"
+#include "logger.h"
+#include "BrokerEnvironment.h"
+#include "MarketType.h"
+#include "HTTPRequestType.h"
+#include "BrokerAPIRequestSecurityType.h"
+#include "BrokerAccountCredentials.h"
+#include "RateLimit.h"
+#include "BrokerEndpoint.h"
+#include "requestmanager.h"
+#include "BingXSpotOrderUpdateReport.h"
+
+class BingX : public IBroker
+{
+    Q_OBJECT
+public:
+    explicit BingX(QObject *parent = nullptr);
+    BrokerType::BrokerTypeEnum brokerType() const;
+
+signals:
+    void spotOrderUpdateReport(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, BingXSpotOrderUpdateReport report);
+
+public slots:
+    void openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
+    void extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
+
+private slots:
+
+private:
+    // TODO: record logs using these as showed in requestCandleHistoryData slot
+    Logger::LogSeverity logDepth {Logger::Gray};
+    QSet<Logger::LogCategory> logCategories {Logger::Informational, Logger::Infrastructural, Logger::Operational, Logger::ProgrammerDebug};
+    bool m_verbose {false};
+    QString m_logIdentifier;
+    inline void recordLog(Logger::LogSeverity severity, Logger::LogCategory category, QString message) const
+    {
+        Logger::recordLog(Logger::LogDetails(QStringLiteral("BingX%1").arg(m_logIdentifier.isEmpty() ? "" : QStringLiteral(" %1").arg(m_logIdentifier)), severity, category, message));
+    }
+    RequestManager requestManager {this};
+    quint64 idInteger {0};
+    inline QString fetchUniqueID()
+    {
+        return QStringLiteral("%1").arg(++idInteger);
+    }
+    struct WebSocketEndpoint : public BrokerEndpoint
+    {
+        WebSocketEndpoint(QUrl url) : BrokerEndpoint{url} {}
+        WebSocketEndpoint() {}
+        QWebSocket webSocketConnection;
+        QTimer reconnectTimer;
+    };
+    struct WebSocketStreamEndpoint : public WebSocketEndpoint
+    {
+        WebSocketStreamEndpoint(QUrl url) : WebSocketEndpoint{url} {}
+        WebSocketStreamEndpoint() {}
+        QSharedPointer<RateLimit> messageRateLimit;
+        RequestManager webSocketRequestManager;
+    };
+    int webSocketStreamMessageLimitIntervalMS {1000};
+    quint32 webSocketStreamMessageLimitAmount {10};
+    struct WebSocketPublicDataStreamEndpoint : public WebSocketStreamEndpoint
+    {
+        WebSocketPublicDataStreamEndpoint(QUrl url) : WebSocketStreamEndpoint{url} {}
+        WebSocketPublicDataStreamEndpoint() {}
+    };
+    struct WebSocketPrivateStreamEndpoint : public WebSocketStreamEndpoint
+    {
+        WebSocketPrivateStreamEndpoint(QUrl url) : WebSocketStreamEndpoint{url} {}
+        WebSocketPrivateStreamEndpoint() {}
+        QByteArray listenKey;
+        QTimer extendListenKeyTimer;
+    };
+    struct BrokerAccountDetails
+    {
+        BrokerEnvironment::BrokerEnvironmentEnum environment;
+        BrokerAccountCredentials credentials;
+        bool privateSpotStreamRequired {false};
+        WebSocketPrivateStreamEndpoint privateSpotWebSocket;
+    };
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<BrokerAccountCredentials, QSharedPointer<BrokerAccountDetails> > > managedBrokerAccounts;
+    void handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<BrokerAccountDetails> &account, const QByteArray &message);
+    void sendWebSocketStreamRequest(QHash<QString, QString> params, std::function<void (QJsonDocument)> responseHandler, WebSocketStreamEndpoint &webSocketEndpointObject);
+    inline QSharedPointer<BrokerAccountDetails>& createAndReturnBrokerAccountObject(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
+    void prepareAndSendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, quint32 weightCount, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (int, QJsonObject, QJsonDocument)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount = QSharedPointer<BrokerAccountDetails>(), quint32 orderRateCount = 0, int timeout = -1);
+    void sendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, quint32 weightCount, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (QUrl, int, QJsonObject, QJsonDocument, QHash<int, QPair<quint32, quint32> >, QHash<int, QPair<quint32, quint32> >)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount = QSharedPointer<BrokerAccountDetails>(), quint32 orderRateCount = 0, int timeout = -1);
+    bool processRequestAPIResponseHeaders(QUrl endpointUrl, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, int statusCode, QJsonObject errorObject, QJsonDocument response, QHash<int, QPair<quint32, quint32> > returnedWeightRateLimits, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, QHash<int, QPair<quint32, quint32> > returnedOrderRateLimits);
+    // find the best one outside this class and set the result here
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, BrokerEndpoint> > restEndpoints;
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, BrokerEndpoint> spotPublicWebSocketStreamEndpoints;
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, BrokerEndpoint> spotPrivateWebSocketStreamEndpoints;
+    QNetworkAccessManager networkAccessManager {this};
+    QHash<MarketType::MarketTypeEnum, qint64> m_candleCountLimitPerRequest;
+    QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleHistoryRequestTimeFrames;
+    QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleStreamTimeFrames;
+};
+
+#endif // BINGX_H

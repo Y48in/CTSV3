@@ -1,0 +1,36 @@
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+// #include <QNetworkProxyFactory>
+
+#include "logger.h"
+#include "bingx.h"
+
+int main(int argc, char *argv[])
+{
+    qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
+    // QNetworkProxyFactory::setUseSystemConfiguration(true);
+
+    QGuiApplication app(argc, argv);
+
+    QQmlApplicationEngine engine;
+    QObject::connect(
+        &engine,
+        &QQmlApplicationEngine::objectCreationFailed,
+        &app,
+        []() { QCoreApplication::exit(-1); },
+        Qt::QueuedConnection);
+    engine.loadFromModule("appCTS", "Main");
+
+    Logger::initialize();
+
+    BingX bingx;
+    BrokerAccountCredentials credentials {"lgZa2Od8l6KVzR6V50QYhdo54CFUUy1tGGDQWgC0i0WnUt0QRM3SnRYDhOUyHgGBQ5eFHKcxFOzjuNc94SQ", "5wM5XKrDqQYEa3zKqIdtoYMTNDXUEt03hTExFgcuIoqUPCyhLsB3KEA1YTh4RYNi3fKmXW8Y7WQRod3I5OXGVA"};
+    QTimer::singleShot(0, &bingx, [&]() {
+        bingx.openPrivateStream(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
+    });
+    // QTimer::singleShot(10000, &bingx, [&]() {
+    //     bingx.extendPrivateStreamListenKey(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
+    // });
+
+    return app.exec();
+}
