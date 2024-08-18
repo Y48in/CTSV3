@@ -14,7 +14,7 @@ public:
         : QObject{parent}
         , m_rateLimitIntervalMS(rateLimitIntervalMS)
         , m_maxLimit(maxLimit)
-        , coefficientModifier(coefficientModifier)
+        , m_coefficientModifier(coefficientModifier)
     {
         rateLimitTimer.setSingleShot(true);
         QObject::connect(&rateLimitTimer, &QTimer::timeout, this, [&]() {
@@ -29,7 +29,7 @@ public:
     {
         if(m_limitReached)
             return false;
-        if(m_currentUsedLimit + amount >= static_cast<quint32>(coefficientModifier*m_maxLimit))
+        if(m_currentUsedLimit + amount > static_cast<quint32>(m_coefficientModifier*m_maxLimit))
         {
             m_limitReached = true;
             emit rateLimitReached();
@@ -40,7 +40,7 @@ public:
     void useLimit(quint32 amount)
     {
         m_currentUsedLimit += amount;
-        if(m_currentUsedLimit >= static_cast<quint32>(coefficientModifier*m_maxLimit) && !m_limitReached)
+        if(m_currentUsedLimit > static_cast<quint32>(m_coefficientModifier*m_maxLimit) && !m_limitReached)
         {
             m_limitReached = true;
             emit rateLimitReached();
@@ -89,11 +89,19 @@ public:
     void setMaxLimit(quint32 newMaxLimit)
     {
         m_maxLimit = newMaxLimit;
-        if(m_currentUsedLimit >= m_maxLimit && !m_limitReached)
+        if(m_currentUsedLimit > static_cast<quint32>(m_coefficientModifier*m_maxLimit) && !m_limitReached)
         {
             m_limitReached = true;
             emit rateLimitReached();
         }
+    }
+    float coefficientModifier() const
+    {
+        return m_coefficientModifier;
+    }
+    void setCoefficientModifier(float newCoefficientModifier)
+    {
+        m_coefficientModifier = newCoefficientModifier;
     }
 signals:
     void rateLimitReached();
@@ -152,7 +160,7 @@ private:
     QTimer rateLimitTimer {this};
     quint32 m_currentUsedLimit {0};
     quint32 m_maxLimit;
-    float coefficientModifier;
+    float m_coefficientModifier;
 };
 
 #endif // RATELIMIT_H

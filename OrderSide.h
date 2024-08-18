@@ -2,7 +2,6 @@
 #define ORDERSIDE_H
 
 #include <QObject>
-#include <QMetaType>
 
 class OrderSide : public QObject
 {

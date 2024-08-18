@@ -35,6 +35,7 @@
 #include "BrokerEndpoint.h"
 #include "requestmanager.h"
 #include "BingXSpotOrderUpdateReport.h"
+#include "RateLimit.h"
 
 class BingX : public IBroker
 {
@@ -49,6 +50,8 @@ signals:
 public slots:
     void openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
     void extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
+    void subscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
+    void subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID);
 
 private slots:
 
@@ -83,11 +86,16 @@ private:
         RequestManager webSocketRequestManager;
     };
     int webSocketStreamMessageLimitIntervalMS {1000};
-    quint32 webSocketStreamMessageLimitAmount {10};
+    quint32 webSocketStreamMessageLimitAmount {8};
     struct WebSocketPublicDataStreamEndpoint : public WebSocketStreamEndpoint
     {
         WebSocketPublicDataStreamEndpoint(QUrl url) : WebSocketStreamEndpoint{url} {}
         WebSocketPublicDataStreamEndpoint() {}
+        QTimer subscriptionTimer;
+        QSet<TradingPair> tradeSubscriptionsRequired;
+        QSet<TradingPair> subscribedTrades;
+        QSet<CandleID> candleSubscriptionsRequired;
+        QSet<CandleID> subscribedCandles;
     };
     struct WebSocketPrivateStreamEndpoint : public WebSocketStreamEndpoint
     {
@@ -112,8 +120,20 @@ private:
     bool processRequestAPIResponseHeaders(QUrl endpointUrl, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, int statusCode, QJsonObject errorObject, QJsonDocument response, QHash<int, QPair<quint32, quint32> > returnedWeightRateLimits, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, QHash<int, QPair<quint32, quint32> > returnedOrderRateLimits);
     // find the best one outside this class and set the result here
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, BrokerEndpoint> > restEndpoints;
-    QHash<BrokerEnvironment::BrokerEnvironmentEnum, BrokerEndpoint> spotPublicWebSocketStreamEndpoints;
-    QHash<BrokerEnvironment::BrokerEnvironmentEnum, BrokerEndpoint> spotPrivateWebSocketStreamEndpoints;
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, BrokerEndpoint> > publicWebSocketStreamEndpoints;
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, BrokerEndpoint> > privateWebSocketStreamEndpoints;
+    // these are actual websockets that should remain open for receiving data from exchange
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QSharedPointer<WebSocketPublicDataStreamEndpoint> > spotPublicWebSocketStreams;
+    void initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEnvironmentEnum environment);
+    void handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint, const QByteArray &message);
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSet<TradingPair> > > tradeSubscriptions;
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSet<CandleID> > > candleSubscriptions;
+    void attemptPublicStreamSubscriptions(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint);
+    void checkPublicStreamAllSubscriptionsFinished(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr);
+    bool attemptPublicStreamTradeSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, TradingPair pair);
+    bool attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, CandleID candleID);
+    inline QString getSymbolStringForPair(const TradingPair &pair);
+    inline QString getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame);
     QNetworkAccessManager networkAccessManager {this};
     QHash<MarketType::MarketTypeEnum, qint64> m_candleCountLimitPerRequest;
     QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleHistoryRequestTimeFrames;

@@ -15,13 +15,14 @@ BingX::BingX(QObject *parent)
         endpoint.environment = BrokerEnvironment::MainNet;
         endpoint.market = MarketType::Spot;
         endpoint.url = QUrl {"wss://open-api-ws.bingx.com/market"};
-        spotPublicWebSocketStreamEndpoints[endpoint.environment] = endpoint;
+        publicWebSocketStreamEndpoints[endpoint.environment][endpoint.market] = endpoint;
+        initializeChosenSpotPublicStreamEndpoint(endpoint.environment);
     }
     {
         endpoint.environment = BrokerEnvironment::MainNet;
         endpoint.market = MarketType::Spot;
         endpoint.url = QUrl {"wss://open-api-ws.bingx.com/market"};
-        spotPrivateWebSocketStreamEndpoints[endpoint.environment] = endpoint;
+        privateWebSocketStreamEndpoints[endpoint.environment][endpoint.market] = endpoint;
     }
 }
 
@@ -102,6 +103,44 @@ void BingX::extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnu
     QMap<QString, QString> parameters;
     parameters.insert("listenKey", listenKey);
     prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Extend ListenKey", 0, "/openApi/user/auth/userDataStream", HTTPRequestType::PUT, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+}
+
+void BingX::subscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
+{
+    if(tradeSubscriptions[environment][market].contains(pair))
+    {
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 subscribeTrades for pair %3 called but it is already subscribed").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), pair.toString()));
+        return;
+    }
+    tradeSubscriptions[environment][market].insert(pair);
+    auto &endpoint = spotPublicWebSocketStreams[environment];
+    if(!endpoint)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 subscribeTrades called but endpoint is not initialized yet").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)));
+        return;
+    }
+    endpoint->tradeSubscriptionsRequired.insert(pair);
+    endpoint->subscriptionTimer.start();
+    attemptPublicStreamTradeSubscription(endpoint, pair);
+}
+
+void BingX::subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID)
+{
+    if(candleSubscriptions[environment][market].contains(candleID))
+    {
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 subscribeCandles for pair %3 timeFrame %4 called but it is already subscribed").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+        return;
+    }
+    candleSubscriptions[environment][market].insert(candleID);
+    auto &endpoint = spotPublicWebSocketStreams[environment];
+    if(!endpoint)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 subscribeCandles called but endpoint is not initialized yet").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)));
+        return;
+    }
+    endpoint->candleSubscriptionsRequired.insert(candleID);
+    endpoint->subscriptionTimer.start();
+    attemptPublicStreamCandleSubscription(endpoint, candleID);
 }
 
 void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<BrokerAccountDetails> &account, const QByteArray &message)
@@ -221,8 +260,8 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
             auto &privateStream = brokerAccountDetails->privateSpotWebSocket;
             privateStream.environment = BrokerEnvironment::MainNet;
             privateStream.market = MarketType::Spot;
-            privateStream.url = spotPrivateWebSocketStreamEndpoints[BrokerEnvironment::MainNet].url;
-            privateStream.reconnectTimer.setInterval(30000);
+            privateStream.url = privateWebSocketStreamEndpoints[BrokerEnvironment::MainNet][MarketType::Spot].url;
+            privateStream.reconnectTimer.setInterval(10000);
             privateStream.extendListenKeyTimer.setInterval(1000*60*30);
             QWeakPointer<BrokerAccountDetails> brokerAccountWeakPtr = brokerAccountDetails;
             QObject::connect(&privateStream.webSocketConnection, &QWebSocket::disconnected, this, [=, this]() {
@@ -457,4 +496,238 @@ bool BingX::processRequestAPIResponseHeaders(QUrl endpointUrl, BrokerEnvironment
         progressToHandlingResponse = false;
     }
     return progressToHandlingResponse;
+}
+
+void BingX::initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEnvironmentEnum environment)
+{
+    auto &endpointSptr = spotPublicWebSocketStreams[environment];
+    endpointSptr.reset(new WebSocketPublicDataStreamEndpoint);
+    endpointSptr->url = publicWebSocketStreamEndpoints[environment][MarketType::Spot].url;
+    endpointSptr->environment = environment;
+    endpointSptr->market = MarketType::Spot;
+    endpointSptr->reconnectTimer.setInterval(10000);
+    endpointSptr->reconnectTimer.start();
+    endpointSptr->messageRateLimit.reset(new RateLimit {webSocketStreamMessageLimitIntervalMS, webSocketStreamMessageLimitAmount});
+    auto openWebSocket = [=, this]() {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        auto &webSocket = endpointSptr->webSocketConnection;
+        if(webSocket.state() != QAbstractSocket::UnconnectedState)
+            return;
+        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 automatically attempting connection...").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment),MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
+        webSocket.open(endpointSptr->url);
+    };
+    openWebSocket();
+    QObject::connect(&endpointSptr->reconnectTimer, &QTimer::timeout, this, [=, this]() {
+        openWebSocket();
+    });
+    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::pong, this, [=, this](quint64 elapsedTime, const QByteArray &payload) {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 pong received: %4ms").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()).arg(elapsedTime));
+        endpointSptr->latencyMS = elapsedTime;
+    });
+    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::errorOccurred, this, [=, this](QAbstractSocket::SocketError error) {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        recordLog(Logger::Yellow, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()).arg(error).arg(endpointSptr->webSocketConnection.errorString()));
+    });
+    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::connected, this, [=, this]() {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        endpointSptr->reconnectTimer.stop();
+        recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 connected").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment),MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
+        endpointSptr->tradeSubscriptionsRequired = tradeSubscriptions[environment][MarketType::Spot];
+        endpointSptr->candleSubscriptionsRequired = candleSubscriptions[environment][MarketType::Spot];
+        endpointSptr->subscriptionTimer.setInterval(3000);
+        QObject::connect(&endpointSptr->subscriptionTimer, &QTimer::timeout, this, [=, this]() {
+            auto &endpointSptr = spotPublicWebSocketStreams[environment];
+            attemptPublicStreamSubscriptions(endpointSptr);
+        });
+        endpointSptr->subscriptionTimer.start();
+        attemptPublicStreamSubscriptions(endpointSptr);
+    });
+    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::textMessageReceived, this, [&](const QString &message) {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        recordLog(Logger::Green, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 text message received: %4").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), message));
+    });
+    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::binaryMessageReceived, this, [=, this](const QByteArray &message) {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        handleSpotPublicStreamBinaryMessageReceived(endpointSptr, message);
+    });
+}
+
+void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint, const QByteArray &message)
+{
+    QByteArray uncompressedMessage;
+    QCompressor::gzipDecompress(message, uncompressedMessage);
+    QJsonDocument jsonDoc = QJsonDocument::fromJson(uncompressedMessage);
+    QJsonObject jsonObject = jsonDoc.object();
+    QJsonValue dataTypeJsonValue = jsonObject.value("dataType");
+    // TODO: parse public messages
+    qDebug().noquote() << jsonDoc.toJson();
+}
+
+void BingX::attemptPublicStreamSubscriptions(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint)
+{
+    // attempt trade subscriptions
+    for(const auto &pair : std::as_const(endpoint->tradeSubscriptionsRequired))
+        if(!attemptPublicStreamTradeSubscription(endpoint, pair))
+            return;
+    // attempt candle subscriptions
+    for(const auto &candleID : std::as_const(endpoint->candleSubscriptionsRequired))
+        if(!attemptPublicStreamCandleSubscription(endpoint, candleID))
+            return;
+}
+
+void BingX::checkPublicStreamAllSubscriptionsFinished(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr)
+{
+    if(!endpointSptr->tradeSubscriptionsRequired.isEmpty())
+        return;
+    if(!endpointSptr->candleSubscriptionsRequired.isEmpty())
+        return;
+    endpointSptr->subscriptionTimer.stop();
+}
+
+bool BingX::attemptPublicStreamTradeSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, TradingPair pair)
+{
+    QWeakPointer<WebSocketPublicDataStreamEndpoint> endpointWeakPtr {endpointSptr};
+    auto market = endpointSptr->market;
+    switch (market) {
+    case MarketType::Spot:
+    {
+        auto &rateLimit = endpointSptr->messageRateLimit;
+        if(!rateLimit->canUseLimit(1))
+            return false;
+        rateLimit->useLimit(1);
+        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 subscribing to trades for pair %4").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()));
+        QHash<QString, QString> params;
+        params["reqType"] = "sub";
+        params["dataType"] = QStringLiteral("%1@trade").arg(getSymbolStringForPair(pair));
+        auto responseHandler = [=, this](const QJsonDocument &response) {
+            auto endpointSptr = endpointWeakPtr.lock();
+            if(!endpointSptr)
+                return;
+            QJsonObject responseObject = response.object();
+            int code = responseObject.value("code").toInt();
+            if(code == 0)
+            {
+                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 subscription to trades for pair %4 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()));
+                endpointSptr->tradeSubscriptionsRequired.remove(pair);
+                endpointSptr->subscribedTrades.insert(pair);
+                checkPublicStreamAllSubscriptionsFinished(endpointSptr);
+            }
+            else
+            {
+                QString errorDescription = responseObject.value("msg").toString();
+                recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 subscription to trades for pair %4 failed: Error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()).arg(code).arg(errorDescription));
+            }
+        };
+        sendWebSocketStreamRequest(params, responseHandler, *endpointSptr);
+    }
+    break;
+    default:
+        return false;
+    }
+    return true;
+}
+
+bool BingX::attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, CandleID candleID)
+{
+    QWeakPointer<WebSocketPublicDataStreamEndpoint> endpointWeakPtr {endpointSptr};
+    auto market = endpointSptr->market;
+    switch (market) {
+    case MarketType::Spot:
+    {
+        auto &rateLimit = endpointSptr->messageRateLimit;
+        if(!rateLimit->canUseLimit(1))
+            return false;
+        rateLimit->useLimit(1);
+        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 subscribing to candles for pair %4 timeframe %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+        QHash<QString, QString> params;
+        params["reqType"] = "sub";
+        params["dataType"] = QStringLiteral("%1@kline_%2").arg(getSymbolStringForPair(candleID.tradingPair)).arg(getTimeFrameString(candleID.timeFrame));
+        auto responseHandler = [=, this](const QJsonDocument &response) {
+            qDebug() << "asd 1";
+            auto endpointSptr = endpointWeakPtr.lock();
+            if(!endpointSptr)
+                return;
+            qDebug() << "asd 2";
+            QJsonObject responseObject = response.object();
+            int code = responseObject.value("code").toInt();
+            qDebug() << "code" << code;
+            if(code == 0)
+            {
+                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+                endpointSptr->candleSubscriptionsRequired.remove(candleID);
+                endpointSptr->subscribedCandles.insert(candleID);
+                checkPublicStreamAllSubscriptionsFinished(endpointSptr);
+            }
+            else
+            {
+                QString errorDescription = responseObject.value("msg").toString();
+                recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 failed: Error code %6: %7").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)).arg(code).arg(errorDescription));
+            }
+        };
+        sendWebSocketStreamRequest(params, responseHandler, *endpointSptr);
+    }
+    break;
+    default:
+        return false;
+    }
+    return true;
+}
+
+QString BingX::getSymbolStringForPair(const TradingPair &pair)
+{
+    return QStringLiteral("%1-%2").arg(pair.baseCurrency.nameString, pair.quoteCurrency.nameString);
+}
+
+QString BingX::getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame)
+{
+    switch (timeFrame) {
+    case TimeFrame::Min1:
+        return "1min";
+        break;
+    case TimeFrame::Min3:
+        return "3min";
+        break;
+    case TimeFrame::Min5:
+        return "5min";
+        break;
+    case TimeFrame::Min15:
+        return "15min";
+        break;
+    case TimeFrame::Min30:
+        return "30min";
+        break;
+    case TimeFrame::Hour1:
+        return "60min";
+        break;
+    case TimeFrame::Hour2:
+        return "2hour";
+        break;
+    case TimeFrame::Hour4:
+        return "4hour";
+        break;
+    case TimeFrame::Hour6:
+        return "6hour";
+        break;
+    case TimeFrame::Hour8:
+        return "8hour";
+        break;
+    case TimeFrame::Hour12:
+        return "12hour";
+        break;
+    case TimeFrame::Day1:
+        return "1day";
+        break;
+    case TimeFrame::Day3:
+        return "3day";
+        break;
+    case TimeFrame::Week1:
+        return "1week";
+        break;
+    case TimeFrame::Month1:
+        return "1mon";
+        break;
+    default:
+        return QString();
+    }
 }

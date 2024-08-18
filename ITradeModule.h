@@ -3,7 +3,7 @@
 
 #include <QObject>
 
-#include "TradeReport.h"
+#include "NewTradeReport.h"
 
 class ITradeModule : public QObject
 {
@@ -13,7 +13,7 @@ public:
     virtual ~ITradeModule(){}
 
 public slots:
-    virtual void onNewTrade(QSharedPointer<TradeReport> newTrade) = 0;
+    virtual void onNewTrade(QSharedPointer<NewTradeReport> newTrade) = 0;
 };
 Q_DECLARE_INTERFACE(ITradeModule, "ITradeModule")
 

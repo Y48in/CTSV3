@@ -8,7 +8,6 @@
 #include <QDateTime>
 #include <QMetaEnum>
 #include <QTextStream>
-#include <QMetaType>
 
 class Logger : public QObject
 {

@@ -3,7 +3,6 @@
 
 #include "Currency.h"
 #include <QString>
-#include <QMetaEnum>
 #include <QHash>
 
 struct TradingPair {

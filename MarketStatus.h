@@ -9,11 +9,11 @@ class MarketStatus : public QObject
     Q_OBJECT
 public:
     enum MarketStatusEnum {
-        Skyrocketing,
+        // Skyrocketing,
         Rising,
         Standstill,
         Falling,
-        Freefalling
+        // Freefalling
     };
     Q_ENUM(MarketStatusEnum)
 };

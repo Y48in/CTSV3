@@ -2,7 +2,6 @@
 #define BROKERAPIREQUESTSECURITYTYPE_H
 
 #include <QObject>
-#include <QMetaEnum>
 
 class BrokerAPIRequestSecurityType : public QObject
 {

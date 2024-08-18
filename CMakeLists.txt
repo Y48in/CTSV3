@@ -30,7 +30,6 @@ qt_add_qml_module(appCTS
     SOURCES BrokerEndpoint.h
     SOURCES requestmanager.cpp requestmanager.h
     SOURCES ITradeModule.h
-    SOURCES TradeReport.h
     SOURCES Currency.h TradingPair.h
     SOURCES OrderSide.h
     SOURCES IWaveStrategy.h
@@ -40,6 +39,11 @@ qt_add_qml_module(appCTS
     SOURCES BingXSpotOrderUpdateReport.h
     SOURCES IBroker.h
     SOURCES BingXSpotOrderStatus.h
+    SOURCES TimeFrame.h
+    SOURCES CandleID.h
+    SOURCES CandleData.h
+    SOURCES NewCandleReport.h
+    SOURCES NewTradeReport.h
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

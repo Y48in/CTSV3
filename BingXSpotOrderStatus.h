@@ -2,7 +2,6 @@
 #define BINGXSPOTORDERSTATUS_H
 
 #include <QObject>
-#include <QMetaEnum>
 
 class BingXSpotOrderStatus : public QObject
 {

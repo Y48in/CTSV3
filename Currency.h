@@ -2,11 +2,8 @@
 #define CURRENCY_H
 
 #include <QObject>
-#include <QMetaType>
 #include <QHash>
 #include <QMetaEnum>
-
-// IMPORTANT: dynamic changes to enum evaluations or coinType evaluations are not allowed (base balance manager implementation WILL crash!). Unless you reset all prices for it AFTER your changes
 
 class CurrencyName : public QObject
 {
