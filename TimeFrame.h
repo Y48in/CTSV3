@@ -32,11 +32,64 @@ public:
 
     static QByteArray getStringRepresentation(TimeFrameEnum timeFrameEnum)
     {
-        static QMetaEnum metaEnum = QMetaEnum::fromType<TimeFrameEnum>();
-        auto result = metaEnum.valueToKey(timeFrameEnum);
-        if(result == nullptr)
+        // static QMetaEnum metaEnum = QMetaEnum::fromType<TimeFrameEnum>();
+        // auto result = metaEnum.valueToKey(timeFrameEnum);
+        // if(result == nullptr)
+        //     return QByteArray();
+        // return result;
+
+        switch (timeFrameEnum) {
+        case TimeFrame::Sec1:
+            return "1sec";
+            break;
+        case TimeFrame::Min1:
+            return "1min";
+            break;
+        case TimeFrame::Min3:
+            return "3min";
+            break;
+        case TimeFrame::Min5:
+            return "5min";
+            break;
+        case TimeFrame::Min15:
+            return "15min";
+            break;
+        case TimeFrame::Min30:
+            return "30min";
+            break;
+        case TimeFrame::Hour1:
+            return "1hour";
+            break;
+        case TimeFrame::Hour2:
+            return "2hour";
+            break;
+        case TimeFrame::Hour4:
+            return "4hour";
+            break;
+        case TimeFrame::Hour6:
+            return "6hour";
+            break;
+        case TimeFrame::Hour8:
+            return "8hour";
+            break;
+        case TimeFrame::Hour12:
+            return "12hour";
+            break;
+        case TimeFrame::Day1:
+            return "1day";
+            break;
+        case TimeFrame::Day3:
+            return "3day";
+            break;
+        case TimeFrame::Week1:
+            return "1week";
+            break;
+        case TimeFrame::Month1:
+            return "1mon";
+            break;
+        default:
             return QByteArray();
-        return result;
+        }
     }
 };
 Q_DECLARE_METATYPE(TimeFrame::TimeFrameEnum)

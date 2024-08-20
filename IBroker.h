@@ -8,8 +8,9 @@
 #include "MarketType.h"
 #include "BrokerAccountCredentials.h"
 #include "Currency.h"
-#include "NewCandleReport.h"
+#include "CandleData.h"
 #include "NewTradeReport.h"
+#include "CandleID.h"
 
 class IBroker : public QObject
 {
@@ -24,13 +25,14 @@ public:
 
 signals:
     void spotBalanceChanged(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, double freeQuantity, double lockedQuantity);
-    void newCandle(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, NewCandleReport newCandleReport);
-    void newTrade(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, NewTradeReport newTradeReport);
+    void newCandle(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QSharedPointer<CandleData> newCandleDataReport);
+    void newTrade(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<NewTradeReport> newTradeReport);
 
 public slots:
     virtual void openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market) = 0;
     virtual void subscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair) = 0;
     virtual void subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID) = 0;
 };
+Q_DECLARE_INTERFACE(IBroker, "IBroker")
 
 #endif // IBROKER_H

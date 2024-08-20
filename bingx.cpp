@@ -4,6 +4,8 @@
 BingX::BingX(QObject *parent)
     : IBroker{parent}
 {
+    fillTimeFrameStringToEnumHash();
+
     BrokerEndpoint endpoint;
     {
         endpoint.environment = BrokerEnvironment::MainNet;
@@ -560,8 +562,68 @@ void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<Web
     QJsonDocument jsonDoc = QJsonDocument::fromJson(uncompressedMessage);
     QJsonObject jsonObject = jsonDoc.object();
     QJsonValue dataTypeJsonValue = jsonObject.value("dataType");
-    // TODO: parse public messages
-    qDebug().noquote() << jsonDoc.toJson();
+    if(!dataTypeJsonValue.isUndefined())
+    {
+        // it is a type of stream data
+        QStringList dataTypeParts = dataTypeJsonValue.toString().split('@');
+        if(dataTypeParts.size() < 2)
+            return;
+        const auto &afterAtSign = dataTypeParts[1];
+        const auto &beforeAtSign = dataTypeParts[0];
+        if(afterAtSign.contains("trade"))
+        {
+            const auto &pairString = beforeAtSign;
+            QStringList pairStringParts = pairString.split('-');
+            if(pairStringParts.size() < 2)
+                return;
+            const auto &baseCurrencyString = pairStringParts[0];
+            const auto &quoteCurrencyString = pairStringParts[1];
+            QJsonObject dataJsonObject = jsonObject.value("data").toObject();
+            QSharedPointer<NewTradeReport> report {new NewTradeReport};
+            report->price = dataJsonObject.value("p").toDouble();
+            report->volume = dataJsonObject.value("q").toDouble();
+            report->takerSide = dataJsonObject.value("m").toBool() ? OrderSide::Sell : OrderSide::Buy;
+            emit newTrade(endpoint->environment, MarketType::Spot, TradingPair {Currency {baseCurrencyString}, Currency {quoteCurrencyString}}, report);
+        }
+
+        if(afterAtSign.contains("kline"))
+        {
+            const auto &pairString = beforeAtSign;
+            QStringList pairStringParts = pairString.split('-');
+            if(pairStringParts.size() < 2)
+                return;
+            const auto &baseCurrencyString = pairStringParts[0];
+            const auto &quoteCurrencyString = pairStringParts[1];
+            QJsonObject dataJsonObject = jsonObject.value("data").toObject();
+            QSharedPointer<CandleData> report {new CandleData};
+            CandleID candleID;
+            candleID.tradingPair = TradingPair {Currency {baseCurrencyString}, Currency {quoteCurrencyString}};
+            QStringList klineParts = afterAtSign.split("_");
+            if(klineParts.size() < 2)
+                return;
+            const auto &timeFrameString = klineParts[1];
+            if(!timeFrameStringToEnumHash.contains(timeFrameString))
+                return;
+            candleID.timeFrame = timeFrameStringToEnumHash[timeFrameString];
+            QJsonObject candleDataJsonObject = dataJsonObject.value("K").toObject();
+            report->candleOpenTime = QDateTime::fromMSecsSinceEpoch(candleDataJsonObject.value("t").toInteger());
+            report->openPrice = candleDataJsonObject.value("o").toDouble();
+            report->closePrice = candleDataJsonObject.value("c").toDouble();
+            report->highestPrice = candleDataJsonObject.value("h").toDouble();
+            report->lowestPrice = candleDataJsonObject.value("l").toDouble();
+            report->baseVolume = candleDataJsonObject.value("v").toDouble();
+            report->quoteVolume = candleDataJsonObject.value("q").toDouble();
+            emit newCandle(endpoint->environment, MarketType::Spot, candleID, report);
+        }
+    }
+    QJsonValue idJsonValue = jsonObject.value("id");
+    if(!idJsonValue.isUndefined())
+    {
+        // it means the data is ack/nack data related to a request
+        QString id = idJsonValue.toString();
+        endpoint->webSocketRequestManager.handleJsonResponse(id, jsonDoc);
+        return;
+    }
 }
 
 void BingX::attemptPublicStreamSubscriptions(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint)
@@ -642,16 +704,13 @@ bool BingX::attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocket
         recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 subscribing to candles for pair %4 timeframe %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
         QHash<QString, QString> params;
         params["reqType"] = "sub";
-        params["dataType"] = QStringLiteral("%1@kline_%2").arg(getSymbolStringForPair(candleID.tradingPair)).arg(getTimeFrameString(candleID.timeFrame));
+        params["dataType"] = QStringLiteral("%1@kline_%2").arg(getSymbolStringForPair(candleID.tradingPair), getTimeFrameString(candleID.timeFrame));
         auto responseHandler = [=, this](const QJsonDocument &response) {
-            qDebug() << "asd 1";
             auto endpointSptr = endpointWeakPtr.lock();
             if(!endpointSptr)
                 return;
-            qDebug() << "asd 2";
             QJsonObject responseObject = response.object();
             int code = responseObject.value("code").toInt();
-            qDebug() << "code" << code;
             if(code == 0)
             {
                 recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
@@ -730,4 +789,23 @@ QString BingX::getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame)
     default:
         return QString();
     }
+}
+
+void BingX::fillTimeFrameStringToEnumHash()
+{
+    timeFrameStringToEnumHash["1min"] = TimeFrame::Min1;
+    timeFrameStringToEnumHash["3min"] = TimeFrame::Min3;
+    timeFrameStringToEnumHash["5min"] = TimeFrame::Min5;
+    timeFrameStringToEnumHash["15min"] = TimeFrame::Min15;
+    timeFrameStringToEnumHash["30min"] = TimeFrame::Min30;
+    timeFrameStringToEnumHash["60min"] = TimeFrame::Hour1;
+    timeFrameStringToEnumHash["2hour"] = TimeFrame::Hour2;
+    timeFrameStringToEnumHash["4hour"] = TimeFrame::Hour4;
+    timeFrameStringToEnumHash["6hour"] = TimeFrame::Hour6;
+    timeFrameStringToEnumHash["8hour"] = TimeFrame::Hour8;
+    timeFrameStringToEnumHash["12hour"] = TimeFrame::Hour12;
+    timeFrameStringToEnumHash["1day"] = TimeFrame::Day1;
+    timeFrameStringToEnumHash["3day"] = TimeFrame::Day3;
+    timeFrameStringToEnumHash["1week"] = TimeFrame::Week1;
+    timeFrameStringToEnumHash["1mon"] = TimeFrame::Month1;
 }

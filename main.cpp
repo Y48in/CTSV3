@@ -33,7 +33,7 @@ int main(int argc, char *argv[])
     // });
     QTimer::singleShot(0, &bingx, [&]() {
         TradingPair pair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
-        // bingx.subscribeTrades(BrokerEnvironment::MainNet, MarketType::Spot, pair);
+        bingx.subscribeTrades(BrokerEnvironment::MainNet, MarketType::Spot, pair);
         bingx.subscribeCandles(BrokerEnvironment::MainNet, MarketType::Spot, CandleID {pair, TimeFrame::Min1});
     });
 

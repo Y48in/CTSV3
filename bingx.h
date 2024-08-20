@@ -40,6 +40,7 @@
 class BingX : public IBroker
 {
     Q_OBJECT
+    Q_INTERFACES(IBroker)
 public:
     explicit BingX(QObject *parent = nullptr);
     BrokerType::BrokerTypeEnum brokerType() const;
@@ -134,6 +135,8 @@ private:
     bool attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, CandleID candleID);
     inline QString getSymbolStringForPair(const TradingPair &pair);
     inline QString getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame);
+    QHash<QString, TimeFrame::TimeFrameEnum> timeFrameStringToEnumHash;
+    void fillTimeFrameStringToEnumHash();
     QNetworkAccessManager networkAccessManager {this};
     QHash<MarketType::MarketTypeEnum, qint64> m_candleCountLimitPerRequest;
     QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleHistoryRequestTimeFrames;
