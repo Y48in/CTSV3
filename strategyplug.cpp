@@ -4,7 +4,7 @@ StrategyPlug::StrategyPlug(QObject *parent)
     : QObject{parent}
 {}
 
-void StrategyPlug::evaluationUpdated(TradingPair pair, MarketEvaluation newEvaluation)
+void StrategyPlug::evaluationSet(TradingPair pair, MarketEvaluation evaluation)
 {
     if(evaluationsPerPair.contains(pair))
     {
@@ -15,19 +15,19 @@ void StrategyPlug::evaluationUpdated(TradingPair pair, MarketEvaluation newEvalu
         if(m_sortedEvaluations[oldMarketStatus][oldProfitabilityIndex].isEmpty())
             m_sortedEvaluations[oldMarketStatus].remove(oldProfitabilityIndex);
 
-        const auto &newProfitabilityIndex = newEvaluation.profitabilityIndex;
-        const auto &newMarketStatus = newEvaluation.marketStatus;
-        m_sortedEvaluations[newMarketStatus][newProfitabilityIndex].insert(pair, newEvaluation);
-        emit pairEvaluationUpdated(pair, oldEvaluation, newEvaluation);
-        evaluationsPerPair[pair] = newEvaluation;
+        const auto &newProfitabilityIndex = evaluation.profitabilityIndex;
+        const auto &newMarketStatus = evaluation.marketStatus;
+        m_sortedEvaluations[newMarketStatus][newProfitabilityIndex].insert(pair, evaluation);
+        emit pairEvaluationSet(pair, evaluation);
+        evaluationsPerPair[pair] = evaluation;
     }
     else
     {
-        const auto &newProfitabilityIndex = newEvaluation.profitabilityIndex;
-        const auto &newMarketStatus = newEvaluation.marketStatus;
-        m_sortedEvaluations[newMarketStatus][newProfitabilityIndex].insert(pair, newEvaluation);
-        evaluationsPerPair[pair] = newEvaluation;
-        emit newPairEvaluation(pair, newEvaluation);
+        const auto &newProfitabilityIndex = evaluation.profitabilityIndex;
+        const auto &newMarketStatus = evaluation.marketStatus;
+        m_sortedEvaluations[newMarketStatus][newProfitabilityIndex].insert(pair, evaluation);
+        evaluationsPerPair[pair] = evaluation;
+        emit pairEvaluationSet(pair, evaluation);
     }
 }
 

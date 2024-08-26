@@ -1,0 +1,33 @@
+#include "bingxbrokeraccount.h"
+
+BingXBrokerAccount::BingXBrokerAccount(QObject *parent)
+    : QObject{parent}
+{}
+
+void BingXBrokerAccount::setBrokerObject(QSharedPointer<IBroker> brokerSptr)
+{
+    auto bingXSptr = brokerSptr.dynamicCast<BingX>();
+    if(!bingXSptr)
+        return;
+    bingX = bingXSptr;
+}
+
+
+void BingXBrokerAccount::onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)
+{
+    // input: all market pair evaluations, sorted
+    // expected output: continuously, use any available balance to place orders on the most profitable market pairs, starting from the currently most profitable one, until you run out of balance
+
+    // pull out from bad pairs and invest in better pairs if the difference % of profitabilityIndex is more than a threshold (switcher module). AUTO SET THIS THRESHOLD WHEN SELECTING STRATEGY IN ROUTER CLASS
+    // switcher module must start from both ends of sorted evaluations and switch them until it hits a limit (balance investment limit for the most profitable market pair for example) or the difference falls below the threshold
+
+    // have a balance manager to track available balance for each market and be able to get current investment limit for a market pair, and available balance in a market, and current investable balance for a market pair (combination of the last two)
+
+    // store new evaluations inside this class aswell (inside switcher, or better call it market evaluator with switching functionality)
+
+    // connect output of market evaluator to order manager so that it starts placing orders according to its provided balance. use simple order types for now, and use only spot market orders
+
+    // upon market status switch, or market evaluator switch command, pull out or invest by giving ordermanager simple commands
+    // (pull out completely means sell all base currencies and convert to reference quote currency)
+    // (new orders are placed via free assets, so no worries. just ordermanager should command all orders at once and orders should track last command and execute it over time)
+}

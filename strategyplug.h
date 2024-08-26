@@ -13,18 +13,17 @@ class StrategyPlug : public QObject
     Q_OBJECT
 public:
     explicit StrategyPlug(QObject *parent = nullptr);
-    const QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > >& sortedEvaluations() const;
+    inline const QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > &sortedEvaluations() const;
 
 signals:
-    void newPairEvaluation(TradingPair pair, MarketEvaluation newEvaluation);
-    void pairEvaluationUpdated(TradingPair pair, MarketEvaluation oldEvaluation, MarketEvaluation newEvaluation);
+    void pairEvaluationSet(TradingPair pair, MarketEvaluation evaluation);
 
 public slots:
-    void evaluationUpdated(TradingPair pair, MarketEvaluation newEvaluation);
+    void evaluationSet(TradingPair pair, MarketEvaluation evaluation);
 
 private:
     QHash<TradingPair, MarketEvaluation> evaluationsPerPair;
-    QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> >> m_sortedEvaluations;
+    QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > m_sortedEvaluations;
 };
 
 #endif // STRATEGYPLUG_H

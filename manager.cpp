@@ -7,11 +7,16 @@ Manager::Manager(QObject *parent)
     initializeBrokers();
 }
 
+QHash<UserAccountCredentials, QSharedPointer<UserAccount> > &Manager::userAccounts()
+{
+    return m_userAccounts;
+}
+
 void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
 {
-    if(!brokers.contains(broker))
+    if(!brokers->contains(broker))
         return;
-    auto &brokerSptr = brokers[broker];
+    auto &brokerSptr = (*brokers)[broker];
     if(activeStrategies.contains(strategyType)
         && activeStrategies[strategyType].contains(broker)
         && activeStrategies[strategyType][broker].contains(environment)
@@ -41,28 +46,17 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         auto strategyPlugSptr = strategyPlugWeakPtr.lock();
         if(!strategyPlugSptr)
             return;
-        strategyPlugSptr->evaluationUpdated(pair, evaluation);
+        strategyPlugSptr->evaluationSet(pair, evaluation);
     });
-    QObject::connect(strategyPlugSptr.get(), &StrategyPlug::newPairEvaluation, this, [=, this](TradingPair pair, MarketEvaluation newEvaluation) {
+    QObject::connect(strategyPlugSptr.get(), &StrategyPlug::pairEvaluationSet, this, [=, this](TradingPair pair, MarketEvaluation evaluation) {
         const auto &subscribedAccountCredentialsSet = plugResultSubscriptions[strategyType][broker][environment][market][pair];
         for(const auto &credential : subscribedAccountCredentialsSet)
         {
-            if(!userAccounts.contains(credential))
+            if(!m_userAccounts.contains(credential))
                 continue;
-            auto &targetUserAccountSptr = userAccounts[credential];
-            auto &targetStrategyRouterRef = targetUserAccountSptr->strategyRouter();
-            targetStrategyRouterRef.onNewPairEvaluation(strategyType, broker, environment, market, pair, newEvaluation);
-        }
-    });
-    QObject::connect(strategyPlugSptr.get(), &StrategyPlug::pairEvaluationUpdated, this, [=, this](TradingPair pair, MarketEvaluation oldEvaluation, MarketEvaluation newEvaluation) {
-        const auto &subscribedAccountCredentialsSet = plugResultSubscriptions[strategyType][broker][environment][market][pair];
-        for(const auto &credential : subscribedAccountCredentialsSet)
-        {
-            if(!userAccounts.contains(credential))
-                continue;
-            auto &targetUserAccountSptr = userAccounts[credential];
-            auto &targetStrategyRouterRef = targetUserAccountSptr->strategyRouter();
-            targetStrategyRouterRef.onPairEvaluationUpdated(strategyType, broker, environment, market, pair, oldEvaluation, newEvaluation);
+            auto &targetUserAccountSptr = m_userAccounts[credential];
+            auto targetStrategyRouterSptr = targetUserAccountSptr->strategyRouter();
+            targetStrategyRouterSptr->onBrokerMarketPairStrategyEvaluationSet(strategyType, broker, environment, market, pair, evaluation);
         }
     });
 }
@@ -115,27 +109,42 @@ void Manager::removeStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
 
 void Manager::addUserAccount(UserAccountCredentials credentials)
 {
-    userAccounts[credentials].reset(new UserAccount);
+    if(m_userAccounts.contains(credentials))
+        return;
+    QSharedPointer<UserAccount> userAccount {new UserAccount};
+    userAccount->setCredentials(credentials);
+    userAccount->setBrokersSptr(brokers);
+    m_userAccounts.insert(credentials, userAccount);
+}
+
+void Manager::addUserAccount(QSharedPointer<UserAccount> userAccount)
+{
+    auto credentials = userAccount->credentials();
+    if(m_userAccounts.contains(credentials))
+        return;
+    userAccount->setBrokersSptr(brokers);
+    m_userAccounts.insert(credentials, userAccount);
 }
 
 void Manager::addUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
 {
-    if(!userAccounts.contains(credentials))
+    if(!m_userAccounts.contains(credentials))
         return;
-    auto &userAccount = userAccounts[credentials];
+    auto &userAccount = m_userAccounts[credentials];
     plugResultSubscriptions[strategyType][broker][environment][market][pair].insert(credentials);
 }
 
 void Manager::removeUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
 {
-    if(!userAccounts.contains(credentials))
+    if(!m_userAccounts.contains(credentials))
         return;
-    auto &userAccount = userAccounts[credentials];
+    auto &userAccount = m_userAccounts[credentials];
     plugResultSubscriptions[strategyType][broker][environment][market][pair].remove(credentials);
 }
 
 void Manager::initializeBrokers()
 {
+    brokers.reset(new QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> >);
     auto connectBrokerSignals = [&](IBroker *broker) {
         const auto brokerType = broker->brokerType();
         QObject::connect(broker, &IBroker::newTrade, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<NewTradeReport> newTradeReport) {
@@ -150,6 +159,6 @@ void Manager::initializeBrokers()
         });
     };
     bingX.reset(new BingX);
-    brokers[BrokerType::BingX] = bingX;
+    (*brokers)[BrokerType::BingX] = bingX;
     connectBrokerSignals(bingX.get());
 }

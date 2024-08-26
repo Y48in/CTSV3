@@ -25,12 +25,15 @@ class Manager : public QObject
 public:
     explicit Manager(QObject *parent = nullptr);
 
+    QHash<UserAccountCredentials, QSharedPointer<UserAccount> > &userAccounts();
+
 signals:
 
 public slots:
     void enableStrategy(StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
     void removeStrategy(StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
     void addUserAccount(UserAccountCredentials credentials);
+    void addUserAccount(QSharedPointer<UserAccount> userAccount);
     void addUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
     void removeUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
 
@@ -40,13 +43,13 @@ private:
     void initializeBrokers();
     QSharedPointer<BingX> bingX;
 
-    QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > brokers;
+    QSharedPointer<QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > > brokers;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<QWeakPointer<ITradeModule> > > > > > tradeSubscriptions;
 
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyModuleBase> > > > > > activeStrategies;
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyPlug> > > > > > strategyPlugs;
 
-    QHash<UserAccountCredentials, QSharedPointer<UserAccount> > userAccounts;
+    QHash<UserAccountCredentials, QSharedPointer<UserAccount> > m_userAccounts;
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<UserAccountCredentials> > > > > > plugResultSubscriptions;
 };
 

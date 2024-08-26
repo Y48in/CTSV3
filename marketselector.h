@@ -3,14 +3,29 @@
 
 #include <QObject>
 
-// the output of this class will be directly given to trade on the respective pairs
+#include "BrokerType.h"
+#include "BrokerEnvironment.h"
+#include "MarketType.h"
+#include "TradingPair.h"
+#include "MarketEvaluation.h"
+
+// filters pairs according to user preferences. can also manually set a evaluation for a pair, etc.
 class MarketSelector : public QObject
 {
     Q_OBJECT
 public:
     explicit MarketSelector(QObject *parent = nullptr);
+    inline const QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > > > > &sortedEvaluations() const;
+
+    void onBrokerMarketPairEvaluationSet(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation);
 
 signals:
+    void brokerMarketPairFilteredEvaluationSet(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation);
+
+private:
+    // final filtered results
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, MarketEvaluation> > > > evaluationsPerPair;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > > > > m_sortedEvaluations;
 };
 
 #endif // MARKETSELECTOR_H
