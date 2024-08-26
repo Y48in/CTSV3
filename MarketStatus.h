@@ -2,7 +2,6 @@
 #define MARKETSTATUS_H
 
 #include "QObject"
-#include "QMetaEnum"
 
 class MarketStatus : public QObject
 {

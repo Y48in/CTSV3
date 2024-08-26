@@ -1,7 +1,7 @@
 #include "wavestrategy.h"
 
 WaveStrategy::WaveStrategy(QObject *parent)
-    : QObject{parent}
+    : StrategyModuleBase{parent}
 {
     priceUpdateTimer.setInterval(1000);
     QObject::connect(&priceUpdateTimer, &QTimer::timeout, this, &WaveStrategy::handlePriceUpdateTimerTimeout);

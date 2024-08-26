@@ -14,16 +14,6 @@
 #include "OrderSide.h"
 #include "NewTradeReport.h"
 #include "strategymodulebase.h"
-#include "MarketEvaluation.h"
-
-// struct WaveStrategyReport
-// {
-//     MarketStatus::MarketStatusEnum marketStatus;
-//     OrderSide::OrderSideEnum direction; // whether the price is moving up (buy) or down (sell)
-//     quint64 elapsedMS;
-//     double priceChangePercent; // for example, 0.001 for 0.1% change. this maye be more than the threshold for the wave, and may be a lot more if waves are chained together
-//     double priceChangeSlope; // equal to priceChangePercent/elapsedMS. provided for optimization later on
-// };
 
 class PriceChangeTick : public QObject
 {
@@ -66,13 +56,12 @@ private:
     quint64 m_tickID;
 };
 
-class WaveStrategy : public QObject, public StrategyModuleBase, public ITradeModule
+class WaveStrategy : public StrategyModuleBase, public ITradeModule
 {
     Q_OBJECT
+    Q_INTERFACES(StrategyModuleBase)
 public:
     explicit WaveStrategy(QObject *parent = nullptr);
-    // bool hasActiveWave();
-    // WaveStrategyReport waveDetails();
 
     int priceUpdateIntervalMS() const;
     double priceImmediateUpdateThreshold() const;
@@ -84,8 +73,6 @@ signals:
     void newPrice(double price);
 
     void newTick(QSharedPointer<PriceChangeTick> tick);
-
-    void newEvaluation(MarketEvaluation evaluation);
 
 public slots:
     void onNewTrade(QSharedPointer<NewTradeReport> newTrade);
