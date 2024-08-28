@@ -90,6 +90,7 @@ private slots:
 
 private:
     // trade level logic
+    QDateTime lastPriceUpdateTime;
     QTimer priceUpdateTimer {this};
     double tradedVolume {0};
     double weightedAveragePrice {0};

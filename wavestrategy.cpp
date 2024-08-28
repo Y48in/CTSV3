@@ -41,8 +41,17 @@ void WaveStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     weightedAveragePrice = (tradedVolume*weightedAveragePrice + newTrade->volume*newTrade->price)/(tradedVolume+newTrade->volume);
     tradedVolume += newTrade->volume;
     haveNewTrades = true;
-    if(std::abs(weightedAveragePrice-lastPrice)/lastPrice > m_priceImmediateUpdateThreshold)
+    if(lastPriceUpdateTime.isNull())
+        lastPriceUpdateTime = newTrade->time;
+    if(!lastPriceUpdateTime.isNull() && lastPriceUpdateTime.msecsTo(newTrade->time) >= 1000)
     {
+        lastPriceUpdateTime = newTrade->time;
+        handlePriceUpdateTimerTimeout();
+        priceUpdateTimer.start();
+    }
+    else if(std::abs(weightedAveragePrice-lastPrice)/lastPrice > m_priceImmediateUpdateThreshold)
+    {
+        lastPriceUpdateTime = newTrade->time;
         handlePriceUpdateTimerTimeout();
         priceUpdateTimer.start();
     }

@@ -580,6 +580,7 @@ void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<Web
             const auto &quoteCurrencyString = pairStringParts[1];
             QJsonObject dataJsonObject = jsonObject.value("data").toObject();
             QSharedPointer<NewTradeReport> report {new NewTradeReport};
+            report->time = QDateTime::fromMSecsSinceEpoch(dataJsonObject.value("T").toInteger());
             report->price = dataJsonObject.value("p").toDouble();
             report->volume = dataJsonObject.value("q").toDouble();
             report->takerSide = dataJsonObject.value("m").toBool() ? OrderSide::Sell : OrderSide::Buy;

@@ -7,7 +7,7 @@
 
 struct UserAccountCredentials
 {
-    quint64 uniqueID;
+    QString uniqueID;
     QString username;
 };
 

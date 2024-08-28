@@ -15,6 +15,10 @@ void BingXBrokerAccount::setBrokerObject(QSharedPointer<IBroker> brokerSptr)
 
 void BingXBrokerAccount::onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)
 {
+    // we only accept USDT reference coin for now
+    if(pair.quoteCurrency != m_referenceCurrency)
+        return;
+    // for investment limits, put limits in place based on number of steps existing inside current profitability index. this is also
     // input: all market pair evaluations, sorted
     // expected output: continuously, use any available balance to place orders on the most profitable market pairs, starting from the currently most profitable one, until you run out of balance
 
@@ -30,4 +34,28 @@ void BingXBrokerAccount::onMarketPairEvaluationSet(MarketType::MarketTypeEnum ma
     // upon market status switch, or market evaluator switch command, pull out or invest by giving ordermanager simple commands
     // (pull out completely means sell all base currencies and convert to reference quote currency)
     // (new orders are placed via free assets, so no worries. just ordermanager should command all orders at once and orders should track last command and execute it over time)
+
+    // for now, invest in spot and market separately. later on we should manage all market wallets at once and move money around them based on some conditions and constraints
+    switch (market) {
+    case MarketType::Spot:
+    {
+        if(!evaluations[market][pair.quoteCurrency].contains(pair.baseCurrency))
+        {
+            // if not existed from before, put it in sorted list. then if condition is favorable and we have money, attempt to invest in it
+            // compare it with last invested currency in the sorted list. if the difference in profitabilityIndex is more than a certain amount (strategy-dependent and configurable), pull out from the lowest currency as much as limit of highest currency allows
+            // the next time that the trade is done and reference currency is available, it will automatically invest in the highest currencies
+            // continue doing this (pulling out) until the difference of profitability indexes of the iterated highest currency and lowest currency is lower than the threshold
+        }
+        else
+        {
+            // if existed from before:
+            // if it has not changed status: then it is moved from a profitability index to another in the same marketstatus category. if its status is not favorable, do nothing. else if the profitability index has increased from before, check switch opportunity from lowest currencies. if it has decreased, check switch with this as lowest currency
+            // if it has changed status: if new status is unfavorable, sell if we had invested in it (active orders are present). else (if new status is favorable), try to invest in it and also check switch opportunity with this as highest.
+        }
+        sortedEvaluations[market]
+    }
+    break;
+    default:
+        break;
+    }
 }

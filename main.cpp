@@ -43,7 +43,7 @@ int main(int argc, char *argv[])
     TradingPair tradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
     manager->enableStrategy(StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
-    UserAccountCredentials userAccountCredentials {1, "BingX MainNet test account"};
+    UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
     QSharedPointer<UserAccount> userAccount;
     userAccount->setCredentials(userAccountCredentials);
     manager->addUserAccount(userAccount);
