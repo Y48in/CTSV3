@@ -9,7 +9,7 @@
 #include "strategyrouter.h"
 #include "marketselector.h"
 #include "IBroker.h"
-#include "brokeraccountbase.h"
+#include "brokeraccountmanager.h"
 
 class UserAccount : public QObject
 {
@@ -22,21 +22,21 @@ public:
     UserAccountCredentials credentials() const;
     void setCredentials(const UserAccountCredentials &newCredentials);
 
-    QSharedPointer<StrategyRouter> strategyRouter();
-    QSharedPointer<MarketSelector> marketSelector();
+    StrategyRouter &strategyRouter();
+    MarketSelector &marketSelector();
 
     void addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
-    QSharedPointer<BrokerAccountBase> brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
+    QSharedPointer<BrokerAccountManager> brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
 
 signals:
 
 private:
     UserAccountCredentials m_credentials;
-    QSharedPointer<StrategyRouter> m_strategyRouter {new StrategyRouter};
-    QSharedPointer<MarketSelector> m_marketSelector {new MarketSelector};
+    StrategyRouter m_strategyRouter;
+    MarketSelector m_marketSelector;
 
     QWeakPointer<QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > > m_brokers;
-    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<BrokerAccountCredentials, QSharedPointer<BrokerAccountBase> > > > brokerAccounts;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<BrokerAccountCredentials, QSharedPointer<BrokerAccountManager> > > > brokerAccounts;
 };
 
 #endif // USERACCOUNT_H

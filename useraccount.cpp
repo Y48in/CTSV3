@@ -4,11 +4,11 @@ UserAccount::UserAccount(QObject *parent)
     : QObject{parent}
 {
     // connect strategy router output (routed evaluations) to market selector
-    QObject::connect(m_strategyRouter.get(), &StrategyRouter::brokerMarketPairRoutedEvaluationSet, m_marketSelector.get(), &MarketSelector::onBrokerMarketPairEvaluationSet);
+    QObject::connect(&m_strategyRouter, &StrategyRouter::brokerMarketPairRoutedEvaluationSet, &m_marketSelector, &MarketSelector::onBrokerMarketPairEvaluationSet);
     // connect market selector output (filtered evaluations) to target BrokerAccount
-    QObject::connect(m_marketSelector.get(), &MarketSelector::brokerMarketPairFilteredEvaluationSet, this, [&](BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation) {
+    QObject::connect(&m_marketSelector, &MarketSelector::brokerMarketPairFilteredEvaluationSet, this, [&](BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation) {
         auto &recipientBrokerAccounts = brokerAccounts[broker][environment];
-        QHashIterator<BrokerAccountCredentials, QSharedPointer<BrokerAccountBase> > i(recipientBrokerAccounts);
+        QHashIterator<BrokerAccountCredentials, QSharedPointer<BrokerAccountManager> > i(recipientBrokerAccounts);
         while(i.hasNext())
         {
             i.next();
@@ -34,12 +34,12 @@ void UserAccount::setCredentials(const UserAccountCredentials &newCredentials)
     m_credentials = newCredentials;
 }
 
-QSharedPointer<StrategyRouter> UserAccount::strategyRouter()
+StrategyRouter &UserAccount::strategyRouter()
 {
     return m_strategyRouter;
 }
 
-QSharedPointer<MarketSelector> UserAccount::marketSelector()
+MarketSelector &UserAccount::marketSelector()
 {
     return m_marketSelector;
 }
@@ -48,7 +48,7 @@ void UserAccount::addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvi
 {
     if(brokerAccounts[broker][environment].contains(credentials))
         return;
-    QSharedPointer<BrokerAccountBase> brokerAccount {new BrokerAccountBase};
+    QSharedPointer<BrokerAccountManager> brokerAccount {new BrokerAccountManager};
     // switch (broker) {
     // case BrokerType::BingX:
     // {
@@ -71,9 +71,9 @@ void UserAccount::addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvi
     brokerAccounts[broker][environment].insert(credentials, brokerAccount);
 }
 
-QSharedPointer<BrokerAccountBase> UserAccount::brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials)
+QSharedPointer<BrokerAccountManager> UserAccount::brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials)
 {
     if(!brokerAccounts[broker][environment].contains(credentials))
-        return QSharedPointer<BrokerAccountBase>();
+        return QSharedPointer<BrokerAccountManager>();
     return brokerAccounts[broker][environment][credentials];
 }

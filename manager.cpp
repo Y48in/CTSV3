@@ -55,8 +55,8 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
             if(!m_userAccounts.contains(credential))
                 continue;
             auto &targetUserAccountSptr = m_userAccounts[credential];
-            auto targetStrategyRouterSptr = targetUserAccountSptr->strategyRouter();
-            targetStrategyRouterSptr->onBrokerMarketPairStrategyEvaluationSet(strategyType, broker, environment, market, pair, evaluation);
+            auto &targetStrategyRouterRef = targetUserAccountSptr->strategyRouter();
+            targetStrategyRouterRef.onBrokerMarketPairStrategyEvaluationSet(strategyType, broker, environment, market, pair, evaluation);
         }
     });
 }
