@@ -126,6 +126,13 @@ void Manager::addUserAccount(QSharedPointer<UserAccount> userAccount)
     m_userAccounts.insert(credentials, userAccount);
 }
 
+QSharedPointer<UserAccount> Manager::userAccount(UserAccountCredentials credentials)
+{
+    if(!m_userAccounts.contains(credentials))
+        return QSharedPointer<UserAccount>();
+    return m_userAccounts[credentials];
+}
+
 void Manager::addUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
 {
     if(!m_userAccounts.contains(credentials))

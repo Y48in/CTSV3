@@ -1,5 +1,4 @@
 #include "useraccount.h"
-#include "bingxbrokeraccount.h"
 
 UserAccount::UserAccount(QObject *parent)
     : QObject{parent}
@@ -49,16 +48,16 @@ void UserAccount::addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvi
 {
     if(brokerAccounts[broker][environment].contains(credentials))
         return;
-    QSharedPointer<BrokerAccountBase> brokerAccount;
-    switch (broker) {
-    case BrokerType::BingX:
-    {
-        brokerAccount.reset(new BingXBrokerAccount);
-    }
-    break;
-    default:
-        return;
-    }
+    QSharedPointer<BrokerAccountBase> brokerAccount {new BrokerAccountBase};
+    // switch (broker) {
+    // case BrokerType::BingX:
+    // {
+    //     brokerAccount.reset();
+    // }
+    // break;
+    // default:
+    //     return;
+    // }
     brokerAccount->setCredentials(credentials);
     brokerAccount->setBrokerType(broker);
     brokerAccount->setEnvironment(environment);
@@ -70,4 +69,11 @@ void UserAccount::addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvi
     auto brokerSptr = (*brokersSptr)[broker];
     brokerAccount->setBrokerObject(brokerSptr);
     brokerAccounts[broker][environment].insert(credentials, brokerAccount);
+}
+
+QSharedPointer<BrokerAccountBase> UserAccount::brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials)
+{
+    if(!brokerAccounts[broker][environment].contains(credentials))
+        return QSharedPointer<BrokerAccountBase>();
+    return brokerAccounts[broker][environment][credentials];
 }

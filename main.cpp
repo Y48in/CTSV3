@@ -51,6 +51,7 @@ int main(int argc, char *argv[])
 
     BrokerAccountCredentials brokerAccountCredentials {"lgZa2Od8l6KVzR6V50QYhdo54CFUUy1tGGDQWgC0i0WnUt0QRM3SnRYDhOUyHgGBQ5eFHKcxFOzjuNc94SQ", "5wM5XKrDqQYEa3zKqIdtoYMTNDXUEt03hTExFgcuIoqUPCyhLsB3KEA1YTh4RYNi3fKmXW8Y7WQRod3I5OXGVA"};
     userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
+    userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials)->setSwitchThreshold(0.2);
 
     return app.exec();
 }

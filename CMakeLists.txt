@@ -54,7 +54,6 @@ qt_add_qml_module(appCTS
     SOURCES strategyrouter.h strategyrouter.cpp
     SOURCES marketselector.h marketselector.cpp
     SOURCES brokeraccountbase.h brokeraccountbase.cpp
-    SOURCES bingxbrokeraccount.h bingxbrokeraccount.cpp
     SOURCES spotbalancemanager.h spotbalancemanager.cpp
     SOURCES Balance.h
     SOURCES CurrencyAmount.h

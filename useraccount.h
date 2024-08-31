@@ -26,6 +26,7 @@ public:
     QSharedPointer<MarketSelector> marketSelector();
 
     void addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
+    QSharedPointer<BrokerAccountBase> brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
 
 signals:
 

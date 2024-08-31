@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QMap>
+#include <QHash>
 
 #include "MarketEvaluation.h"
 #include "TradingPair.h"
@@ -22,8 +23,8 @@ public slots:
     void evaluationSet(TradingPair pair, MarketEvaluation evaluation);
 
 private:
-    QHash<TradingPair, MarketEvaluation> evaluationsPerPair;
-    QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > m_sortedEvaluations;
+    QHash<TradingPair, MarketEvaluation> evaluations;
+    QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > categorizedAndSortedEvaluations;
 };
 
 #endif // STRATEGYPLUG_H
