@@ -2,7 +2,9 @@
 #define SPOTMARKETMANAGER_H
 
 #include <QObject>
+#include <QWeakPointer>
 
+#include "IBroker.h"
 #include "TradingPair.h"
 #include "MarketEvaluation.h"
 #include "spotbalancemanager.h"
@@ -13,6 +15,8 @@ class SpotMarketManager : public QObject
 public:
     explicit SpotMarketManager(SpotBalanceManager &spotBalanceManager, QObject *parent = nullptr);
 
+    void setBroker(QSharedPointer<IBroker> newBroker);
+
     double switchThreshold() const;
     void setSwitchThreshold(double newSwitchThreshold);
 
@@ -20,10 +24,14 @@ public:
     // TODO: should react to all aspects of Balance changes
 
 signals:
-    void invest(TradingPair pair, double quoteQuantity);
-    void pullOut(TradingPair pair);
+    // places market buy orders
+    void createMarketBuyOrder(TradingPair pair, double quoteQuantity);
+    void createMarketSellOrder(TradingPair pair, double quoteQuantity);
+    // cancels stop loss orders and whatever orders that caused this currency to be blocked for other currencies
+    void pullOut(Currency currency);
 
 private:
+    QWeakPointer<IBroker> m_broker;
     SpotBalanceManager &balanceManager;
     // amount of difference in profitability, normalized to the lower profitability. when the normalized difference exceeds this amount, we will pull out from the lower market and invest in the higher market (switch)
     // e.g.: 0.2 equals 20% difference

@@ -6,6 +6,11 @@ SpotMarketManager::SpotMarketManager(SpotBalanceManager &spotBalanceManager, QOb
 {
 }
 
+void SpotMarketManager::setBroker(QSharedPointer<IBroker> newBroker)
+{
+    m_broker = newBroker;
+}
+
 double SpotMarketManager::switchThreshold() const
 {
     return m_switchThreshold;
@@ -18,10 +23,10 @@ void SpotMarketManager::setSwitchThreshold(double newSwitchThreshold)
 
 void SpotMarketManager::onMarketPairEvaluationSet(TradingPair pair, MarketEvaluation newEvaluation)
 {
+    baseCurrencyToTradeableQuotes[pair.baseCurrency].insert(pair.quoteCurrency);
     // we only accept USDT reference coin for now
     if(pair.quoteCurrency != m_referenceCurrency)
         return;
-    baseCurrencyToTradeableQuotes[pair.baseCurrency].insert(pair.quoteCurrency);
     if(!evaluations[pair.quoteCurrency].contains(pair.baseCurrency))
     {
         // if not existed from before, put it in sorted list. then if condition is favorable and we have money, attempt to invest in it
@@ -114,45 +119,116 @@ void SpotMarketManager::onMarketPairEvaluationSet(TradingPair pair, MarketEvalua
 
 void SpotMarketManager::checkSwitchOpportunitiesAsHigh(const Currency &basisQuoteCurrency, const Currency &changedBaseCurrency, const MarketEvaluation &newEvaluation)
 {
+    auto brokerSptr = m_broker.lock();
+    if(!brokerSptr)
+        return;
+
+    // if saturated, return
+    if(!investableMarkets.contains(changedBaseCurrency))
+        return;
+
     QList<Currency> marketsToPullOutFrom;
+    QList<Currency> marketsToRemoveFromInvested;
     const auto &targetInvestedMap = investedMarketsCategorizedAndSorted[basisQuoteCurrency][newEvaluation.marketStatus];
     auto highIterator = targetInvestedMap.constFind(newEvaluation.profitabilityIndex);
     // unnecessary check
-    if(highIterator != targetInvestedMap.constEnd())
-    {
-        auto lowIterator = targetInvestedMap.constBegin();
-        double investmentLimit = balanceManager.investLimitTotal(basisQuoteCurrency, changedBaseCurrency);
-        double maxInvestLimitPerAttempt = balanceManager.investLimitPerAttempt(basisQuoteCurrency, changedBaseCurrency);
-        if(maxInvestLimitPerAttempt == 0)
-            return;
-        double investedAmount = balanceManager.investedQuantity(basisQuoteCurrency, changedBaseCurrency);
-        double goingToBeInvested {0};
-        auto checkSwitchOpportunities = [&]() -> bool {
-            const auto &highProfitabilityIndex = highIterator.key();
-            const auto &lowProfitabilityIndex = lowIterator.key();
-            if((highProfitabilityIndex - lowProfitabilityIndex)/lowProfitabilityIndex < m_switchThreshold)
-                return false;
-            const auto & lowBaseCurrencies = lowIterator.value();
-            for(const auto &lowBaseCurrency : lowBaseCurrencies)
-            {
-                // TODO: direct buy changedBaseCurrency via lowBaseCurrency if there is free lowBaseCurrency
-                marketsToPullOutFrom.append(lowBaseCurrency);
-                if(investmentLimit < 0)
-                    continue;
-                // amount currently invested in the pair, in target quote currency
-                auto thisMarketInvested = balanceManager.investedQuantity(basisQuoteCurrency, lowBaseCurrency);
-                goingToBeInvested += maxInvestLimitPerAttempt < 0 ? thisMarketInvested : std::min(maxInvestLimitPerAttempt, thisMarketInvested);
-                if(investedAmount + goingToBeInvested > investmentLimit - m_minTradeAmountInReferenceCurrency)
-                    return false;
-            }
-            return true;
-        };
-        while(lowIterator != highIterator)
+    if(highIterator == targetInvestedMap.constEnd())
+        return;
+
+    auto lowIterator = targetInvestedMap.constBegin();
+    double investmentLimit = balanceManager.investLimit(basisQuoteCurrency, changedBaseCurrency);
+    double investedAmount = balanceManager.investedQuantity(changedBaseCurrency) * balanceManager.price(changedBaseCurrency, basisQuoteCurrency);
+    double goingToBeInvested {0};
+    auto checkSwitchOpportunities = [&]() -> bool {
+        const auto &highProfitabilityIndex = highIterator.key();
+        const auto &lowProfitabilityIndex = lowIterator.key();
+        if((highProfitabilityIndex - lowProfitabilityIndex)/lowProfitabilityIndex < m_switchThreshold)
+            return false;
+        const auto &lowBaseCurrencies = lowIterator.value();
+        for(const auto &lowBaseCurrency : lowBaseCurrencies)
         {
-            if(!checkSwitchOpportunities())
-                break;
-            ++lowIterator;
+            // if we can trade directly to the higher market
+            double lowInvestedAmount = balanceManager.investedQuantity(lowBaseCurrency) * balanceManager.price(lowBaseCurrency, basisQuoteCurrency);
+            double lowInvestedQuantity = balanceManager.investedQuantity(lowBaseCurrency);
+            double lowAvailableQuantity = balanceManager.availableQuantity(lowBaseCurrency);
+            if(baseCurrencyToTradeableQuotes[changedBaseCurrency].contains(lowBaseCurrency))
+            {
+                double requiredAmountInBasisQuoteCurrency = investmentLimit - investedAmount;
+                double lowPriceInBasisQuoteCurrency = balanceManager.price(lowBaseCurrency, basisQuoteCurrency);
+                double requiredQuantityInLowBaseCurrency = requiredAmountInBasisQuoteCurrency/lowPriceInBasisQuoteCurrency;
+                // consume available lowBaseCurrency as much as limit allows
+                double lowMinTradeQuantityInChangedBaseCurrency = brokerSptr->minTradeabeBaseQuantity(changedBaseCurrency, lowBaseCurrency) * balanceManager.price(changedBaseCurrency, lowBaseCurrency);
+                if(lowInvestedQuantity < 10*lowMinTradeQuantityInChangedBaseCurrency)
+                {
+                    marketsToRemoveFromInvested.append(lowBaseCurrency);
+                    continue;
+                }
+                auto applySaturation = [&]() {
+                    saturatedMarkets.insert(changedBaseCurrency);
+                    investableMarkets.remove(changedBaseCurrency);
+                    investableMarketsCategorizedAndSorted[basisQuoteCurrency][newEvaluation.marketStatus][newEvaluation.profitabilityIndex].remove(changedBaseCurrency);
+                    if(investableMarketsCategorizedAndSorted[basisQuoteCurrency][newEvaluation.marketStatus][newEvaluation.profitabilityIndex].isEmpty())
+                        investableMarketsCategorizedAndSorted[basisQuoteCurrency][newEvaluation.marketStatus].remove(newEvaluation.profitabilityIndex);
+                };
+                // if required amount in lowBaseCurrency is less than permitted minTradeableAmount, it means we have reached saturation. abort further investment
+                if(requiredQuantityInLowBaseCurrency < 10*lowMinTradeQuantityInChangedBaseCurrency)
+                {
+                    // apply saturation if detecting very small untradeable amounts for a currency
+                    applySaturation();
+                    return false;
+                }
+                // the required amount is within acceptable ranges
+                if(lowAvailableQuantity > requiredQuantityInLowBaseCurrency)
+                {
+                    // invest as much as we need
+                    createMarketBuyOrder(TradingPair {changedBaseCurrency, lowBaseCurrency}, requiredQuantityInLowBaseCurrency);
+                    applySaturation();
+                    lowAvailableQuantity = balanceManager.availableQuantity(lowBaseCurrency);
+                    if(lowInvestedQuantity < 10*lowMinTradeQuantityInChangedBaseCurrency)
+                    {
+                        marketsToRemoveFromInvested.append(lowBaseCurrency);
+                    }
+                    return false;
+                }
+                else
+                {
+                    // issue a pull out command for lowBaseCurrency
+                    double lowAvailableInBasisQuoteCurrency = lowAvailableQuantity * balanceManager.price(lowBaseCurrency, basisQuoteCurrency);
+                    pullOut(lowBaseCurrency);
+                    goingToBeInvested += lowAvailableInBasisQuoteCurrency;
+                    if(goingToBeInvested >= investmentLimit)
+                    {
+                        return false;
+                    }
+                }
+            }
+            else
+            {
+                // sell as much as the limit allows
+                double lowMinTradeQuantityInBasisQuoteCurrency = brokerSptr->minTradeabeQuoteQuantity(lowBaseCurrency, basisQuoteCurrency);
+                if(lowInvestedQuantity < lowMinTradeQuantityInBasisQuoteCurrency)
+                {
+                    marketsToRemoveFromInvested.append(lowBaseCurrency);
+                    continue;
+                }
+            }
+
+            marketsToPullOutFrom.append(lowBaseCurrency);
+            if(investmentLimit < 0)
+                continue;
+            // amount currently invested in the pair, in target quote currency
+            auto thisMarketInvested = balanceManager.investedQuantity(changedBaseCurrency) * balanceManager.price(basisQuoteCurrency, lowBaseCurrency);
+            goingToBeInvested += thisMarketInvested;
+            if(investedAmount + goingToBeInvested > investmentLimit - m_minTradeAmountInReferenceCurrency)
+                return false;
         }
+        return true;
+    };
+    while(lowIterator != highIterator)
+    {
+        if(!checkSwitchOpportunities())
+            break;
+        ++lowIterator;
     }
     for(const auto &baseCurrency : std::as_const(marketsToPullOutFrom))
         pullOutFromMarket(basisQuoteCurrency, baseCurrency);
@@ -163,14 +239,14 @@ void SpotMarketManager::checkSwitchOpportunitiesAsLow(const Currency &basisQuote
     const auto &targetInvestedMap = investedMarketsCategorizedAndSorted[basisQuoteCurrency][newEvaluation.marketStatus];
     auto lowIterator = targetInvestedMap.constFind(newEvaluation.profitabilityIndex);
     // unnecessary check
-    if(lowIterator != targetInvestedMap.constEnd())
+    if(lowIterator == targetInvestedMap.constEnd())
+        return;
+
+    const auto &targetInvestableMap = investableMarketsCategorizedAndSorted[basisQuoteCurrency][newEvaluation.marketStatus];
+    if(targetInvestableMap.size() > 0)
     {
-        const auto &targetInvestableMap = investableMarketsCategorizedAndSorted[basisQuoteCurrency][newEvaluation.marketStatus];
-        if(targetInvestableMap.size() > 0)
-        {
-            if((targetInvestableMap.lastKey() - newEvaluation.profitabilityIndex)/newEvaluation.profitabilityIndex >= m_switchThreshold)
-                pullOutFromMarket(basisQuoteCurrency, changedBaseCurrency);
-        }
+        if((targetInvestableMap.lastKey() - newEvaluation.profitabilityIndex)/newEvaluation.profitabilityIndex >= m_switchThreshold)
+            pullOutFromMarket(basisQuoteCurrency, changedBaseCurrency);
     }
 }
 
@@ -181,11 +257,8 @@ void SpotMarketManager::investInMarket(const Currency &quoteCurrency, const Curr
     double availableQuoteQuantity = balanceManager.availableQuantity(quoteCurrency);
     if(availableQuoteQuantity < m_minTradeAmountInReferenceCurrency)
         return;
-    double investLimit = balanceManager.investLimitTotal(quoteCurrency, baseCurrency);
+    double investLimit = balanceManager.investLimit(quoteCurrency, baseCurrency);
     if(investLimit == 0)
-        return;
-    double maxInvestLimitPerAttempt = balanceManager.investLimitPerAttempt(quoteCurrency, baseCurrency);
-    if(maxInvestLimitPerAttempt == 0)
         return;
     const auto &currentEvaluation = evaluations[quoteCurrency][baseCurrency];
     investedMarkets[baseCurrency].insert(quoteCurrency);
@@ -220,5 +293,5 @@ void SpotMarketManager::pullOutFromMarket(const Currency &quoteCurrency, const C
     investedMarketsCategorizedAndSorted[quoteCurrency][currentEvaluation.marketStatus][currentEvaluation.profitabilityIndex].remove(baseCurrency);
     if(investedMarketsCategorizedAndSorted[quoteCurrency][currentEvaluation.marketStatus][currentEvaluation.profitabilityIndex].isEmpty())
         investedMarketsCategorizedAndSorted[quoteCurrency][currentEvaluation.marketStatus].remove(currentEvaluation.profitabilityIndex);
-    emit pullOut(TradingPair {baseCurrency, quoteCurrency});
+    emit pullOut(baseCurrency);
 }

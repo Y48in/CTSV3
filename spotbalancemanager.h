@@ -15,11 +15,11 @@ public:
     // return value is the permitted quote currency amount to be invested in the base currency's market
     // this class should consider all Balance fields to calculate limit
     // pending fields are calculated for both ends as invested amount
-    double investLimitTotal(const Currency &basisQuoteCurrency, const Currency &baseCurrency);
-    double investLimitPerAttempt(const Currency &basisQuoteCurrency, const Currency &baseCurrency);
-    double investedQuantity(const Currency &basisQuoteCurrency, const Currency &baseCurrency);
-    // quantity of free currency
+    double investLimit(const Currency &basisQuoteCurrency, const Currency &baseCurrency);
+    double investedQuantity(const Currency &currency);
+    // Quantity that we can use to place orders with. means quantity of free currency subtracted by any pending block or pending consume amount
     double availableQuantity(const Currency &currency);
+    double price(const Currency &baseCurrency, const Currency &quoteCurrency);
 
 signals:
 

@@ -9,8 +9,8 @@
 
 struct Balance
 {
-    double initialInvestmentAmount {0};
-    double initialInvestmentValue {0}; // amount * price of this currency in reference currency
+    double initialInvestmentQuantity {0};
+    double initialInvestmentValue {0}; // quantity * price of this currency in reference currency
     double freeAmountReportedByExchange {0};
     double blockedAmountReportedByExchange {0};
 
