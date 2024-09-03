@@ -23,7 +23,8 @@ public:
 
     virtual BrokerType::BrokerTypeEnum brokerType() const = 0;
 
-    virtual double minTradeabeBaseQuantity(const Currency &baseCurrency, const Currency &quoteCurrency) const = 0;
+    // virtual QSet<TradingPair> tradeablePairs(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;
+    // virtual double minTradeabeBaseQuantity(const Currency &baseCurrency, const Currency &quoteCurrency) const = 0;
 
 signals:
     void spotBalanceChanged(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, double freeQuantity, double lockedQuantity);

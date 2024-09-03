@@ -20,6 +20,7 @@
 #include "spotbalancemanager.h"
 #include "spotmarketmanager.h"
 
+// every currency that is input to this MUST have a USDT pair with it first, and only then it can also pair with other currencies
 class BrokerAccountManager : public QObject
 {
     Q_OBJECT

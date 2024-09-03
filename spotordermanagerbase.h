@@ -22,8 +22,8 @@ public slots:
     //       or better: do nothing if the trading pair is not in the market status list. this is the best (no new enums and clear-cut strategy)
 
     // TODO: should react to all aspects of Balance changes
-    void onPullOut(TradingPair pair);
-    void onInvest(TradingPair pair, double quoteQuantity);
+    // void onPullOut(TradingPair pair);
+    // void onInvest(TradingPair pair, double quoteQuantity);
 };
 
 #endif // SPOTORDERMANAGERBASE_H
