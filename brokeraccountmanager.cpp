@@ -44,6 +44,24 @@ void BrokerAccountManager::setBrokerObject(QSharedPointer<IBroker> brokerSptr)
     // bingX = bingXSptr;
 }
 
+SpotMarketManager *BrokerAccountManager::spotMarketManager()
+{
+    return &m_spotMarketManager;
+}
+
+void BrokerAccountManager::onNewPrice(MarketType::MarketTypeEnum market, TradingPair pair, double price)
+{
+    switch (market) {
+    case MarketType::Spot:
+    {
+        spotBalanceManager.onNewPrice(pair, price);
+    }
+    break;
+    default:
+        break;
+    }
+}
+
 void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)
 {
     if(pair.baseCurrency == pair.quoteCurrency)
@@ -68,7 +86,7 @@ void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum 
     // for now, invest in spot and market separately. later on we should manage all market wallets at once and move money around them based on some conditions and constraints
     switch (market) {
     case MarketType::Spot:
-        spotMarketManager.onMarketPairEvaluationSet(pair, evaluation);
+        m_spotMarketManager.onMarketPairEvaluationSet(pair, evaluation);
         break;
     default:
         break;

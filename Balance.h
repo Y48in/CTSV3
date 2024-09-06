@@ -11,8 +11,8 @@ struct Balance
 {
     double initialInvestmentQuantity {0};
     double initialInvestmentValue {0}; // quantity * price of this currency in reference currency
-    double freeAmountReportedByExchange {0};
-    double blockedAmountReportedByExchange {0};
+    double freeQuantityReportedByExchange {0};
+    double blockedQuantityReportedByExchange {0};
 
     double pendingWithdraw {0};
     QSet<QString> pendingWithdrawTransactions;

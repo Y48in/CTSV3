@@ -4,6 +4,11 @@ StrategyPlug::StrategyPlug(QObject *parent)
     : QObject{parent}
 {}
 
+void StrategyPlug::setPriceModule(QSharedPointer<WeightedAveragePriceTracker> newPriceModuleSptr)
+{
+    priceModuleSptr = newPriceModuleSptr;
+}
+
 void StrategyPlug::evaluationSet(TradingPair pair, MarketEvaluation evaluation)
 {
     if(evaluations.contains(pair))

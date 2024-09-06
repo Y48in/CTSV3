@@ -39,6 +39,10 @@ public:
 
     void setBrokerObject(QSharedPointer<IBroker> brokerSptr);
 
+    SpotMarketManager *spotMarketManager();
+
+    void onNewPrice(MarketType::MarketTypeEnum market, TradingPair pair, double price);
+
     void onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation);
     void onBalanceChanged(MarketType::MarketTypeEnum market, Currency currency, double freeQuantity, double lockedQuantity);
 
@@ -53,7 +57,7 @@ private:
     BrokerEnvironment::BrokerEnvironmentEnum m_environment;
     // --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     SpotBalanceManager spotBalanceManager;
-    SpotMarketManager spotMarketManager {spotBalanceManager};
+    SpotMarketManager m_spotMarketManager {spotBalanceManager};
 };
 
 #endif // BROKERACCOUNTMANAGER_H

@@ -12,7 +12,6 @@
 
 #include "ITradeModule.h"
 #include "OrderSide.h"
-#include "NewTradeReport.h"
 #include "strategymodulebase.h"
 
 class PriceChangeTick : public QObject
@@ -63,41 +62,22 @@ class WaveStrategy : public StrategyModuleBase, public ITradeModule
 public:
     explicit WaveStrategy(QObject *parent = nullptr);
 
-    int priceUpdateIntervalMS() const;
-    double priceImmediateUpdateThreshold() const;
-
     double tickThreshold() const;
     int tickExpireIntervalMS() const;
 
-signals:
-    void newPrice(double price);
+    void onNewPrice(double price);
 
+signals:
     void newTick(QSharedPointer<PriceChangeTick> tick);
 
 public slots:
-    void onNewTrade(QSharedPointer<NewTradeReport> newTrade);
-    void setPriceUpdateIntervalMS(int intervalMS);
-    void setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice);
-
     void setTickExpireIntervalMS(int newTickExpireIntervalMS);
     void setTickThreshold(double newTickThreshold);
 
 private slots:
-    void handlePriceUpdateTimerTimeout();
-    void onNewPrice(double price);
-
     void onNewTick(QSharedPointer<PriceChangeTick> tick);
 
 private:
-    // trade level logic
-    QDateTime lastPriceUpdateTime;
-    QTimer priceUpdateTimer {this};
-    double tradedVolume {0};
-    double weightedAveragePrice {0};
-    bool haveNewTrades {false};
-    double lastPrice {0};
-    double m_priceImmediateUpdateThreshold {0.05};
-
     // price level logic
     bool firstPriceFetched {false};
     double lastTickPrice;

@@ -3,21 +3,7 @@
 WaveStrategy::WaveStrategy(QObject *parent)
     : StrategyModuleBase{parent}
 {
-    priceUpdateTimer.setInterval(1000);
-    QObject::connect(&priceUpdateTimer, &QTimer::timeout, this, &WaveStrategy::handlePriceUpdateTimerTimeout);
-
-    QObject::connect(this, &WaveStrategy::newPrice, this, &WaveStrategy::onNewPrice);
     QObject::connect(this, &WaveStrategy::newTick, this, &WaveStrategy::onNewTick);
-}
-
-int WaveStrategy::priceUpdateIntervalMS() const
-{
-    return priceUpdateTimer.interval();
-}
-
-double WaveStrategy::priceImmediateUpdateThreshold() const
-{
-    return m_priceImmediateUpdateThreshold;
 }
 
 int WaveStrategy::tickExpireIntervalMS() const
@@ -30,50 +16,6 @@ double WaveStrategy::tickThreshold() const
     return m_tickThreshold;
 }
 
-void WaveStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
-{
-    // get the weighted average of price over a specified time period. emit the new price via fixed interval timer.
-    // if price changes more than a specified %, emit the new price instantly and restart timer.
-    if(newTrade->volume <= 0)
-        return;
-    if(Q_UNLIKELY(newTrade->price < 0))
-        return;
-    weightedAveragePrice = (tradedVolume*weightedAveragePrice + newTrade->volume*newTrade->price)/(tradedVolume+newTrade->volume);
-    tradedVolume += newTrade->volume;
-    haveNewTrades = true;
-    if(lastPriceUpdateTime.isNull())
-        lastPriceUpdateTime = newTrade->time;
-    if(!lastPriceUpdateTime.isNull() && lastPriceUpdateTime.msecsTo(newTrade->time) >= 1000)
-    {
-        lastPriceUpdateTime = newTrade->time;
-        handlePriceUpdateTimerTimeout();
-        priceUpdateTimer.start();
-    }
-    else if(std::abs(weightedAveragePrice-lastPrice)/lastPrice > m_priceImmediateUpdateThreshold)
-    {
-        lastPriceUpdateTime = newTrade->time;
-        handlePriceUpdateTimerTimeout();
-        priceUpdateTimer.start();
-    }
-    else
-    {
-        if(!priceUpdateTimer.isActive())
-            priceUpdateTimer.start();
-    }
-}
-
-void WaveStrategy::setPriceUpdateIntervalMS(int intervalMS)
-{
-    priceUpdateTimer.setInterval(intervalMS);
-}
-
-void WaveStrategy::setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice)
-{
-    if(changeRelativeToOldPrice <= 0)
-        return;
-    m_priceImmediateUpdateThreshold = changeRelativeToOldPrice;
-}
-
 void WaveStrategy::setTickThreshold(double newTickThreshold)
 {
     m_tickThreshold = newTickThreshold;
@@ -82,21 +24,6 @@ void WaveStrategy::setTickThreshold(double newTickThreshold)
 void WaveStrategy::setTickExpireIntervalMS(int newTickExpireIntervalMS)
 {
     m_tickExpireIntervalMS = newTickExpireIntervalMS;
-}
-
-void WaveStrategy::handlePriceUpdateTimerTimeout()
-{
-    // stop timer if no new trades are done
-    if(!haveNewTrades)
-    {
-        priceUpdateTimer.stop();
-        return;
-    }
-    emit newPrice(weightedAveragePrice);
-    lastPrice = weightedAveragePrice;
-    weightedAveragePrice = 0;
-    tradedVolume = 0;
-    haveNewTrades = false;
 }
 
 void WaveStrategy::onNewPrice(double price)

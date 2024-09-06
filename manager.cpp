@@ -14,9 +14,9 @@ QHash<UserAccountCredentials, QSharedPointer<UserAccount> > &Manager::userAccoun
 
 void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
 {
-    if(!brokers->contains(broker))
+    if(!brokers.contains(broker))
         return;
-    auto &brokerSptr = (*brokers)[broker];
+    auto &brokerSptr = brokers[broker];
     if(activeStrategies.contains(strategyType)
         && activeStrategies[strategyType].contains(broker)
         && activeStrategies[strategyType][broker].contains(environment)
@@ -28,10 +28,20 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
     switch (strategyType) {
     case StrategyType::Wave:
     {
-        QSharedPointer<WaveStrategy> waveStrategySptr {new WaveStrategy};
+        WaveStrategy *waveStrategyRawPtr = new WaveStrategy;
+        QSharedPointer<WaveStrategy> waveStrategySptr {waveStrategyRawPtr, [=, this](WaveStrategy *obj) {
+                                                          obj->deleteLater();
+                                                          tradeSubscriptions[broker][environment][market][pair].remove(obj);
+                                                          if(!brokers.contains(broker))
+                                                              return;
+                                                          auto &brokerSptr = brokers[broker];
+                                                          if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+                                                              brokerSptr->unSubscribeTrades(environment, market, pair);
+                                                      }};
         strategySptr = waveStrategySptr;
-        tradeSubscriptions[broker][environment][market][pair].insert(waveStrategySptr);
-        brokerSptr->subscribeTrades(environment, market, pair);
+        if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+            brokerSptr->subscribeTrades(environment, market, pair);
+        tradeSubscriptions[broker][environment][market][pair].insert(waveStrategySptr.get());
     }
     break;
     default:
@@ -41,6 +51,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
     // add the plug and its connections
     auto &strategyPlugSptr = strategyPlugs[strategyType][broker][environment][market][pair];
     strategyPlugSptr.reset(new StrategyPlug);
+    strategyPlugSptr->setPriceModule(createAndReturnPriceModule(broker, environment, market, pair));
     QWeakPointer<StrategyPlug> strategyPlugWeakPtr {strategyPlugSptr};
     QObject::connect(strategySptr.get(), &StrategyModuleBase::newEvaluation, this, [=, this](MarketEvaluation evaluation) {
         auto strategyPlugSptr = strategyPlugWeakPtr.lock();
@@ -113,7 +124,7 @@ void Manager::addUserAccount(UserAccountCredentials credentials)
         return;
     QSharedPointer<UserAccount> userAccount {new UserAccount};
     userAccount->setCredentials(credentials);
-    userAccount->setBrokersSptr(brokers);
+    userAccount->setBrokersSptr(&brokers);
     m_userAccounts.insert(credentials, userAccount);
 }
 
@@ -122,7 +133,7 @@ void Manager::addUserAccount(QSharedPointer<UserAccount> userAccount)
     auto credentials = userAccount->credentials();
     if(m_userAccounts.contains(credentials))
         return;
-    userAccount->setBrokersSptr(brokers);
+    userAccount->setBrokersSptr(&brokers);
     m_userAccounts.insert(credentials, userAccount);
 }
 
@@ -151,21 +162,63 @@ void Manager::removeUserStrategySubscription(UserAccountCredentials credentials,
 
 void Manager::initializeBrokers()
 {
-    brokers.reset(new QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> >);
     auto connectBrokerSignals = [&](IBroker *broker) {
         const auto brokerType = broker->brokerType();
         QObject::connect(broker, &IBroker::newTrade, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<NewTradeReport> newTradeReport) {
             const auto &subscribedTradeModules = tradeSubscriptions[brokerType][environment][market][pair];
-            for(const auto &tradeModuleWeakPtr : std::as_const(subscribedTradeModules))
+            for(const auto &tradeModuleRawPtr : std::as_const(subscribedTradeModules))
             {
-                auto tradeModuleSptr = tradeModuleWeakPtr.lock();
-                if(!tradeModuleSptr)
-                    continue;
-                tradeModuleSptr->onNewTrade(newTradeReport);
+                tradeModuleRawPtr->onNewTrade(newTradeReport);
             }
+        });
+        QObject::connect(broker, &IBroker::spotBalanceChanged, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, double freeQuantity, double lockedQuantity) {
+            should also save user account data inside brokers
         });
     };
     bingX.reset(new BingX);
-    (*brokers)[BrokerType::BingX] = bingX;
+    brokers[BrokerType::BingX] = bingX;
     connectBrokerSignals(bingX.get());
+}
+
+QSharedPointer<WeightedAveragePriceTracker> Manager::createAndReturnPriceModule(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
+{
+    QSharedPointer<WeightedAveragePriceTracker> priceModuleSptr;
+    if(!brokers.contains(broker))
+        return priceModuleSptr;
+    auto &brokerSptr = brokers[broker];
+
+    auto &priceModuleWeakPtr = priceModules[broker][environment][market][pair];
+    if(!priceModuleWeakPtr.lock())
+    {
+        WeightedAveragePriceTracker *priceModuleRawPtr = new WeightedAveragePriceTracker;
+        priceModuleSptr = QSharedPointer<WeightedAveragePriceTracker> {priceModuleRawPtr, [=, this](WeightedAveragePriceTracker *obj) {
+                                                                        obj->deleteLater();
+                                                                        priceModules[broker][environment][market].remove(pair);
+                                                                        tradeSubscriptions[broker][environment][market][pair].remove(obj);
+                                                                        if(!brokers.contains(broker))
+                                                                            return;
+                                                                        auto &brokerSptr = brokers[broker];
+                                                                        if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+                                                                            brokerSptr->unSubscribeTrades(environment, market, pair);
+                                                                    }};
+        priceModuleWeakPtr = priceModuleSptr;
+        if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+            brokerSptr->subscribeTrades(environment, market, pair);
+        tradeSubscriptions[broker][environment][market][pair].insert(priceModuleRawPtr);
+        QObject::connect(priceModuleRawPtr, &WeightedAveragePriceTracker::newPrice, this, [=, this](double price) {
+            QHashIterator<UserAccountCredentials, QSharedPointer<UserAccount> > i(m_userAccounts);
+            while(i.hasNext())
+            {
+                i.next();
+                const auto &credentials = i.key();
+                const auto &userAccountSptr = i.value();
+                userAccountSptr->onNewPrice(broker, environment, market, pair, price);
+            }
+        });
+    }
+    else
+    {
+        priceModuleSptr = priceModuleWeakPtr.lock();
+    }
+    return priceModuleSptr;
 }

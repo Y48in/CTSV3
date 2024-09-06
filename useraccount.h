@@ -17,7 +17,7 @@ class UserAccount : public QObject
 public:
     explicit UserAccount(QObject *parent = nullptr);
 
-    void setBrokersSptr(QSharedPointer<QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > > brokersSptr);
+    void setBrokersSptr(QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *brokersSptr);
 
     UserAccountCredentials credentials() const;
     void setCredentials(const UserAccountCredentials &newCredentials);
@@ -28,6 +28,8 @@ public:
     void addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
     QSharedPointer<BrokerAccountManager> brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
 
+    void onNewPrice(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, double price);
+
 signals:
 
 private:
@@ -35,7 +37,7 @@ private:
     StrategyRouter m_strategyRouter;
     MarketSelector m_marketSelector;
 
-    QWeakPointer<QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > > m_brokers;
+    QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *m_brokers;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<BrokerAccountCredentials, QSharedPointer<BrokerAccountManager> > > > brokerAccounts;
 };
 

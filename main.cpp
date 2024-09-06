@@ -25,7 +25,7 @@ int main(int argc, char *argv[])
     Logger::initialize();
 
     // BingX bingx;
-    // BrokerAccountCredentials credentials {"lgZa2Od8l6KVzR6V50QYhdo54CFUUy1tGGDQWgC0i0WnUt0QRM3SnRYDhOUyHgGBQ5eFHKcxFOzjuNc94SQ", "5wM5XKrDqQYEa3zKqIdtoYMTNDXUEt03hTExFgcuIoqUPCyhLsB3KEA1YTh4RYNi3fKmXW8Y7WQRod3I5OXGVA"};
+    // BrokerAccountCredentials credentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     // QTimer::singleShot(0, &bingx, [&]() {
     //     bingx.openPrivateStream(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
     // });
@@ -44,14 +44,14 @@ int main(int argc, char *argv[])
     manager->enableStrategy(StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
     UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
-    QSharedPointer<UserAccount> userAccount;
+    QSharedPointer<UserAccount> userAccount {new UserAccount};
     userAccount->setCredentials(userAccountCredentials);
     manager->addUserAccount(userAccount);
     manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
-    BrokerAccountCredentials brokerAccountCredentials {"lgZa2Od8l6KVzR6V50QYhdo54CFUUy1tGGDQWgC0i0WnUt0QRM3SnRYDhOUyHgGBQ5eFHKcxFOzjuNc94SQ", "5wM5XKrDqQYEa3zKqIdtoYMTNDXUEt03hTExFgcuIoqUPCyhLsB3KEA1YTh4RYNi3fKmXW8Y7WQRod3I5OXGVA"};
+    BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
-    userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials)->setSwitchThreshold(0.2);
+    userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials)->spotMarketManager()->setSwitchThreshold(0.1);
 
     return app.exec();
 }

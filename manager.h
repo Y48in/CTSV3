@@ -5,6 +5,7 @@
 #include <QHash>
 #include <QSharedPointer>
 #include <QHashIterator>
+#include <QWeakPointer>
 
 #include "BrokerType.h"
 #include "BrokerEnvironment.h"
@@ -44,10 +45,12 @@ private:
     void initializeBrokers();
     QSharedPointer<BingX> bingX;
 
-    QSharedPointer<QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > > brokers;
-    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<QWeakPointer<ITradeModule> > > > > > tradeSubscriptions;
+    QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > brokers;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<ITradeModule *> > > > > tradeSubscriptions;
 
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyModuleBase> > > > > > activeStrategies;
+    QSharedPointer<WeightedAveragePriceTracker> createAndReturnPriceModule(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QWeakPointer<WeightedAveragePriceTracker> > > > > priceModules;
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyPlug> > > > > > strategyPlugs;
 
     QHash<UserAccountCredentials, QSharedPointer<UserAccount> > m_userAccounts;

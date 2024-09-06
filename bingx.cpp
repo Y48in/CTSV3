@@ -11,6 +11,7 @@ BingX::BingX(QObject *parent)
         endpoint.environment = BrokerEnvironment::MainNet;
         endpoint.market = MarketType::Spot;
         endpoint.url = QUrl {"https://open-api.bingx.com"};
+        // endpoint.url = QUrl {"https://open-api.bingx.io"};
         restEndpoints[endpoint.environment][endpoint.market] = endpoint;
     }
     {
@@ -37,7 +38,7 @@ void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environme
 {
     if(market != MarketType::Spot)
         return;
-    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called openPrivateStream").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(market)));
+    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called openPrivateStream").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
     // return if socket is not in disconnected state
     // first generate a new listenKey, then open the webSocket connection
     // start reconnectionTimer to retry if failed
@@ -45,7 +46,7 @@ void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environme
     auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
     if(brokerAccountObject->privateSpotWebSocket.webSocketConnection.state() != QAbstractSocket::UnconnectedState)
     {
-        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called openPrivateStream but it is not in disconnected state. returning.").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(market)));
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called openPrivateStream but it is not in disconnected state. returning.").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
         return;
     }
     brokerAccountObject->privateSpotStreamRequired = true;
@@ -58,7 +59,7 @@ void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environme
             auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
             auto &privateStream = brokerAccountObject->privateSpotWebSocket;
             privateStream.listenKey = responseObject.value("listenKey").toString().toUtf8();
-            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 new listenKey: %4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(market)).arg(privateStream.listenKey.last(4)));
+            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 new listenKey: %4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)).arg(privateStream.listenKey.last(4)));
             // now try to open the user data stream websocket
             QWebSocket &webSocketConnection = privateStream.webSocketConnection;
             if(webSocketConnection.state() != QAbstractSocket::UnconnectedState)
@@ -73,7 +74,7 @@ void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environme
         {
             int errorCode = errorObject.value("code").toInt();
             QString errorDescription = errorObject.value("msg").toString();
-            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 openPrivateStream received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 openPrivateStream received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
         }
     };
     QMap<QString, QString> parameters;
@@ -84,7 +85,7 @@ void BingX::extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnu
 {
     if(market != MarketType::Spot)
         return;
-    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called extendPrivateStreamListenKey").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(market)));
+    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called extendPrivateStreamListenKey").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
     // send extend listenKey validity command
     auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
     auto &privateStream = brokerAccountObject->privateSpotWebSocket;
@@ -93,13 +94,13 @@ void BingX::extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnu
         // indicates a successful response
         if(statusCode == 200)
         {
-            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 extended listen key %4 successfully").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(market), listenKey.last(4)));
+            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 extended listen key %4 successfully").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market), listenKey.last(4)));
         }
         else
         {
             int errorCode = errorObject.value("code").toInt();
             QString errorDescription = errorObject.value("msg").toString();
-            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 extendPrivateStreamListenKey received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 extendPrivateStreamListenKey received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
         }
     };
     QMap<QString, QString> parameters;
@@ -123,7 +124,55 @@ void BingX::subscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment
     }
     endpoint->tradeSubscriptionsRequired.insert(pair);
     endpoint->subscriptionTimer.start();
-    attemptPublicStreamTradeSubscription(endpoint, pair);
+    // attemptPublicStreamTradeSubscription(endpoint, pair);
+}
+
+void BingX::unSubscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
+{
+    if(!tradeSubscriptions[environment][market].contains(pair))
+    {
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 unSubscribeTrades for pair %3 called but it is already unsubscribed").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), pair.toString()));
+        return;
+    }
+    tradeSubscriptions[environment][market].remove(pair);
+    auto &endpoint = spotPublicWebSocketStreams[environment];
+    if(!endpoint)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 unSubscribeTrades called but endpoint is not initialized yet").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)));
+        return;
+    }
+    endpoint->tradeSubscriptionsRequired.remove(pair);
+    QWeakPointer<WebSocketPublicDataStreamEndpoint> endpointWeakPtr {endpoint};
+    switch (market) {
+    case MarketType::Spot:
+    {
+        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscribing from trades for pair %4").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(MarketType::Spot), endpoint->url.toDisplayString(), pair.toString()));
+        QHash<QString, QString> params;
+        params["reqType"] = "unsub";
+        params["dataType"] = QStringLiteral("%1@trade").arg(getSymbolStringForPair(pair));
+        auto responseHandler = [=, this](const QJsonDocument &response) {
+            auto endpointSptr = endpointWeakPtr.lock();
+            if(!endpointSptr)
+                return;
+            QJsonObject responseObject = response.object();
+            int code = responseObject.value("code").toInt();
+            if(code == 0)
+            {
+                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from trades for pair %4 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()));
+                endpointSptr->subscribedTrades.remove(pair);
+            }
+            else
+            {
+                QString errorDescription = responseObject.value("msg").toString();
+                recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from trades for pair %4 failed: Error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()).arg(code).arg(errorDescription));
+            }
+        };
+        sendWebSocketStreamRequest(params, responseHandler, *endpoint);
+    }
+    break;
+    default:
+        break;
+    }
 }
 
 void BingX::subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID)
@@ -142,7 +191,34 @@ void BingX::subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environmen
     }
     endpoint->candleSubscriptionsRequired.insert(candleID);
     endpoint->subscriptionTimer.start();
-    attemptPublicStreamCandleSubscription(endpoint, candleID);
+    // attemptPublicStreamCandleSubscription(endpoint, candleID);
+}
+
+void BingX::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market)
+{
+    if(market != MarketType::Spot)
+        return;
+    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called fetchAllBalances").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
+    // send extend listenKey validity command
+    auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
+    auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
+        // indicates a successful response
+        if(statusCode == 200)
+        {
+            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 received assets successfully").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
+            qDebug().noquote() << response.toJson();
+        }
+        else
+        {
+            int errorCode = errorObject.value("code").toInt();
+            QString errorDescription = errorObject.value("msg").toString();
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 fetchAllBalances received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
+        }
+    };
+    QMap<QString, QString> parameters;
+    QString apiRequestEndpoint = "/openApi/spot/v1/account/balance";
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Fetch All Assets", 0, apiRequestEndpoint, HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+
 }
 
 void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<BrokerAccountDetails> &account, const QByteArray &message)
@@ -221,7 +297,7 @@ void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<Br
         QJsonValue timeFieldJsonValue = jsonObject.value("time");
         pongResponse.insert("time", timeFieldJsonValue);
         endpoint.webSocketConnection.sendTextMessage(QJsonDocument(pongResponse).toJson());
-        recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 received ping, responded with pong. time field: %5").arg(BrokerEnvironment::getStringRepresentation(account->environment), account->credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), account->privateSpotWebSocket.url.toDisplayString(), timeFieldJsonValue.toString()));
+        recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 received ping, responded with pong. time field: %5").arg(BrokerEnvironment::getStringRepresentation(account->environment), account->credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), account->privateSpotWebSocket.url.toDisplayString(), timeFieldJsonValue.toString()));
         return;
     }
     QJsonValue idJsonValue = jsonObject.value("id");
@@ -270,7 +346,7 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
                 if(!brokerAccountSptr)
                     return;
-                recordLog(Logger::Yellow, Logger::Infrastructural, QStringLiteral("Environment %1 account %2 market %3 private stream %4 disconnected").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
+                recordLog(Logger::Yellow, Logger::Infrastructural, QStringLiteral("Environment %1 account %2 market %3 private stream %4 disconnected").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                 brokerAccountSptr->privateSpotWebSocket.extendListenKeyTimer.stop();
                 if(!brokerAccountSptr->privateSpotStreamRequired)
                     return;
@@ -280,27 +356,27 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
                 if(!brokerAccountSptr)
                     return;
-                recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 extending listenKey %5").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()).arg(brokerAccountSptr->privateSpotWebSocket.listenKey.last(4)));
+                recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 extending listenKey %5").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()).arg(brokerAccountSptr->privateSpotWebSocket.listenKey.last(4)));
                 extendPrivateStreamListenKey(environment, brokerAccountSptr->credentials, MarketType::Spot);
             });
             QObject::connect(&brokerAccountDetails->privateSpotWebSocket.webSocketConnection, &QWebSocket::pong, this, [=, this](quint64 elapsedTime, const QByteArray &payload) {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
                 if(!brokerAccountSptr)
                     return;
-                recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 pong received: %5ms").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()).arg(elapsedTime));
+                recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 pong received: %5ms").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()).arg(elapsedTime));
                 brokerAccountSptr->privateSpotWebSocket.latencyMS = elapsedTime;
             });
             QObject::connect(&brokerAccountDetails->privateSpotWebSocket.webSocketConnection, &QWebSocket::errorOccurred, this, [=, this](QAbstractSocket::SocketError error) {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
                 if(!brokerAccountSptr)
                     return;
-                recordLog(Logger::Yellow, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()).arg(error).arg(brokerAccountSptr->privateSpotWebSocket.webSocketConnection.errorString()));
+                recordLog(Logger::Yellow, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()).arg(error).arg(brokerAccountSptr->privateSpotWebSocket.webSocketConnection.errorString()));
             });
             QObject::connect(&brokerAccountDetails->privateSpotWebSocket.webSocketConnection, &QWebSocket::connected, this, [=, this]() {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
                 if(!brokerAccountSptr)
                     return;
-                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 connected").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
+                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 connected").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                 brokerAccountSptr->privateSpotWebSocket.extendListenKeyTimer.start();
                 brokerAccountSptr->privateSpotWebSocket.reconnectTimer.stop();
                 // subscribe to all private streams
@@ -308,38 +384,38 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
                 params["reqType"] = "sub";
                 {
                     // subscribe to order updates
-                    recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscribing to order updates...").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
+                    recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscribing to order updates...").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                     params["dataType"] = "spot.executionReport";
                     auto responseHandler = [=, this](const QJsonDocument &response) {
                         QJsonObject responseObject = response.object();
                         int code = responseObject.value("code").toInt();
                         if(code == 0)
                         {
-                            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscription to order updates successful").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
+                            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscription to order updates successful").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                         }
                         else
                         {
                             QString errorDescription = responseObject.value("msg").toString();
-                            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 subscription to order updates failed: Error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot)).arg(code).arg(errorDescription));
+                            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 subscription to order updates failed: Error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot)).arg(code).arg(errorDescription));
                         }
                     };
                     sendWebSocketStreamRequest(params, responseHandler, brokerAccountSptr->privateSpotWebSocket);
                 }
                 {
                     // subscribe to order updates
-                    recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscribing to balance changes...").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
+                    recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscribing to balance changes...").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                     params["dataType"] = "ACCOUNT_UPDATE";
                     auto responseHandler = [=, this](const QJsonDocument &response) {
                         QJsonObject responseObject = response.object();
                         int code = responseObject.value("code").toInt();
                         if(code == 0)
                         {
-                            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscription to balance changes successful").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
+                            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscription to balance changes successful").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                         }
                         else
                         {
                             QString errorDescription = responseObject.value("msg").toString();
-                            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 subscription to balance changes failed: Error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot)).arg(code).arg(errorDescription));
+                            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 subscription to balance changes failed: Error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot)).arg(code).arg(errorDescription));
                         }
                     };
                     sendWebSocketStreamRequest(params, responseHandler, brokerAccountSptr->privateSpotWebSocket);
@@ -355,7 +431,7 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
                 if(!brokerAccountSptr)
                     return;
-                recordLog(Logger::Green, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 private stream %4 text message received: %5").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.apiKey.last(4), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString(), message));
+                recordLog(Logger::Green, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 private stream %4 text message received: %5").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString(), message));
             });
             QObject::connect(&brokerAccountDetails->privateSpotWebSocket.reconnectTimer, &QTimer::timeout, this, [=, this]() {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
@@ -518,7 +594,6 @@ void BingX::initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEn
         recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 automatically attempting connection...").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment),MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
         webSocket.open(endpointSptr->url);
     };
-    openWebSocket();
     QObject::connect(&endpointSptr->reconnectTimer, &QTimer::timeout, this, [=, this]() {
         openWebSocket();
     });
@@ -553,6 +628,7 @@ void BingX::initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEn
         auto &endpointSptr = spotPublicWebSocketStreams[environment];
         handleSpotPublicStreamBinaryMessageReceived(endpointSptr, message);
     });
+    openWebSocket();
 }
 
 void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint, const QByteArray &message)

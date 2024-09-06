@@ -4,6 +4,7 @@ SpotMarketManager::SpotMarketManager(SpotBalanceManager &balanceManager, QObject
     : QObject{parent}
     , m_balanceManager(balanceManager)
 {
+    QObject::connect(&m_balanceManager, &SpotBalanceManager::priceAdded, this, &SpotMarketManager::onPriceAdded);
 }
 
 void SpotMarketManager::setBroker(QSharedPointer<IBroker> newBroker)
@@ -23,9 +24,9 @@ void SpotMarketManager::setSwitchThreshold(double newSwitchThreshold)
 
 void SpotMarketManager::onMarketPairEvaluationSet(TradingPair pair, MarketEvaluation newEvaluation)
 {
+    // only use stable coin evaluations for sorting
     if(pair.quoteCurrency.type != CoinType::StableCoin)
         return;
-
     if(evaluations.contains(pair.baseCurrency))
     {
         const auto &oldEvaluation = evaluations[pair.baseCurrency];
@@ -33,16 +34,16 @@ void SpotMarketManager::onMarketPairEvaluationSet(TradingPair pair, MarketEvalua
         if(allMarketsCategorizedAndSorted[oldEvaluation.marketStatus][oldEvaluation.profitabilityIndex].isEmpty())
             allMarketsCategorizedAndSorted[oldEvaluation.marketStatus].remove(oldEvaluation.profitabilityIndex);
     }
-    else
-    {
-        if(newEvaluation.marketStatus)
-    }
     evaluations[pair.baseCurrency] = newEvaluation;
     allMarketsCategorizedAndSorted[newEvaluation.marketStatus][newEvaluation.profitabilityIndex].insert(pair.baseCurrency);
+    double availableQuantity = m_balanceManager.availableQuantity(pair.baseCurrency);
+    onBalanceAvailableChanged(pair.baseCurrency, availableQuantity);
 }
 
-void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, double quantity)
+void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, double newQuantity)
 {
+    if(qFuzzyCompare(newQuantity, 0) || newQuantity < 0)
+        return;
     if(changedCurrency.type == CoinType::StableCoin)
     {
         QMapIterator<ReliableDouble, QSet<Currency> > i(allMarketsCategorizedAndSorted[MarketStatus::Rising]);
@@ -51,40 +52,7 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
             i.previous();
             const auto &profitabilityIndex = i.key();
             const auto &currencies = i.value();
-            for(const auto &baseCurrency : std::as_const(currencies))
-            {
-                if(m_balanceManager.isInvestLimited(baseCurrency))
-                {
-                    double investLimit = m_balanceManager.investLimit(changedCurrency, baseCurrency);
-                    double investedAmount = m_balanceManager.investedQuantity(baseCurrency) * m_balanceManager.price(baseCurrency, changedCurrency);
-                    if(investedAmount > microBalanceRegulatorCoefficient * investLimit)
-                        continue;
-                    double permittableInvestAmount = investLimit - investedAmount;
-                    if(quantity > permittableInvestAmount)
-                    {
-                        if(quoteToTradeableBases[changedCurrency].contains(baseCurrency))
-                            emit createMarketBuyOrder(TradingPair {baseCurrency, changedCurrency}, permittableInvestAmount);
-                        else
-                            emit createMarketSellOrder(TradingPair {changedCurrency, m_referenceCurrency}, permittableInvestAmount);
-                        quantity -= permittableInvestAmount;
-                    }
-                    else
-                    {
-                        if(quoteToTradeableBases[changedCurrency].contains(baseCurrency))
-                            emit createMarketBuyOrder(TradingPair {baseCurrency, changedCurrency}, quantity);
-                        else
-                            emit createMarketSellOrder(TradingPair {changedCurrency, m_referenceCurrency}, quantity);
-                        return;
-                    }
-                }
-                else
-                {
-                    if(quoteToTradeableBases[changedCurrency].contains(baseCurrency))
-                        emit createMarketBuyOrder(TradingPair {baseCurrency, changedCurrency}, quantity);
-                    else
-                        emit createMarketSellOrder(TradingPair {changedCurrency, m_referenceCurrency}, quantity);
-                }
-            }
+            attemptInvestment(currencies, changedCurrency, newQuantity);
         }
     }
     else
@@ -100,36 +68,68 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
                 if((profitabilityIndex-currentEvaluation.profitabilityIndex)/currentEvaluation.profitabilityIndex < m_switchThreshold)
                     return;
                 const auto &currencies = i.value();
-                for(const auto &baseCurrency : std::as_const(currencies))
-                {
-                    if(m_balanceManager.isInvestLimited(baseCurrency))
-                    {
-                        double investLimit = m_balanceManager.investLimit(changedCurrency, baseCurrency);
-                        double investedAmount = m_balanceManager.investedQuantity(baseCurrency) * m_balanceManager.price(baseCurrency, changedCurrency);
-                        if(investedAmount > microBalanceRegulatorCoefficient * investLimit)
-                            continue;
-                        double permittableInvestAmount = investLimit - investedAmount;
-                        if(quantity > permittableInvestAmount)
-                        {
-                            emit createMarketBuyOrder(TradingPair {baseCurrency, changedCurrency}, permittableInvestAmount);
-                            quantity -= permittableInvestAmount;
-                        }
-                        else
-                        {
-                            emit createMarketBuyOrder(TradingPair {baseCurrency, changedCurrency}, quantity);
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        emit createMarketBuyOrder(TradingPair {baseCurrency, changedCurrency}, quantity);
-                    }
-                }
+                attemptInvestment(currencies, changedCurrency, newQuantity);
             }
         }
         else
         {
-            emit createMarketSellOrder(TradingPair {changedCurrency, m_referenceCurrency}, quantity);
+            QMapIterator<ReliableDouble, QSet<Currency> > i(allMarketsCategorizedAndSorted[MarketStatus::Rising]);
+            i.toBack();
+            while(i.hasPrevious()) {
+                i.previous();
+                const auto &profitabilityIndex = i.key();
+                const auto &currencies = i.value();
+                attemptInvestment(currencies, changedCurrency, newQuantity);
+            }
+        }
+    }
+}
+
+void SpotMarketManager::onPriceAdded(TradingPair pair)
+{
+    if(pair.quoteCurrency == m_referenceCurrency)
+    {
+        double availableBaseQuantity = m_balanceManager.availableQuantity(pair.baseCurrency);
+        onBalanceAvailableChanged(pair.baseCurrency, availableBaseQuantity);
+    }
+}
+
+void SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity)
+{
+    auto invest = [&](const Currency &baseCurrency, double amount) -> bool {
+        if(m_balanceManager.hasPrice(baseCurrency, quoteCurrency))
+            emit createMarketBuyOrder(TradingPair {baseCurrency, quoteCurrency}, amount);
+        else if(m_balanceManager.hasPrice(quoteCurrency, m_referenceCurrency))
+            emit createMarketSellOrder(TradingPair {quoteCurrency, m_referenceCurrency}, amount);
+        else
+            return false;
+        return true;
+    };
+    for(const auto &baseCurrency : std::as_const(baseCurrencies))
+    {
+        if(m_balanceManager.isInvestLimited(baseCurrency))
+        {
+            double investLimit = m_balanceManager.investLimit(quoteCurrency, baseCurrency);
+            double investedAmount = m_balanceManager.investedQuantity(baseCurrency) * m_balanceManager.price(baseCurrency, quoteCurrency);
+            if(investedAmount > microBalanceRegulatorCoefficient * investLimit)
+                continue;
+            double permittableQuoteInvest = investLimit - investedAmount;
+            if(quoteQuantity > permittableQuoteInvest)
+            {
+                if(!invest(baseCurrency, permittableQuoteInvest))
+                    return;
+                quoteQuantity -= permittableQuoteInvest;
+            }
+            else
+            {
+                invest(baseCurrency, quoteQuantity);
+                return;
+            }
+        }
+        else
+        {
+            invest(baseCurrency, quoteQuantity);
+            return;
         }
     }
 }

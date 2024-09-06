@@ -11,6 +11,11 @@ struct BrokerAccountCredentials {
     bool isNull() const {
         return apiKey.isNull();
     }
+    QString toShortString() const {
+        if(apiKey.size() < 4)
+            return QString();
+        return apiKey.last(4);
+    }
 };
 
 inline bool operator==(const BrokerAccountCredentials &first, const BrokerAccountCredentials &second)

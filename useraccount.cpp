@@ -19,7 +19,7 @@ UserAccount::UserAccount(QObject *parent)
     });
 }
 
-void UserAccount::setBrokersSptr(QSharedPointer<QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > > brokersSptr)
+void UserAccount::setBrokersSptr(QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *brokersSptr)
 {
     m_brokers = brokersSptr;
 }
@@ -61,14 +61,13 @@ void UserAccount::addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvi
     brokerAccount->setCredentials(credentials);
     brokerAccount->setBrokerType(broker);
     brokerAccount->setEnvironment(environment);
-    auto brokersSptr = m_brokers.lock();
-    if(!brokersSptr)
+    if(!m_brokers->contains(broker))
         return;
-    if(!brokersSptr->contains(broker))
-        return;
-    auto brokerSptr = (*brokersSptr)[broker];
+    auto brokerSptr = (*m_brokers)[broker];
     brokerAccount->setBrokerObject(brokerSptr);
     brokerAccounts[broker][environment].insert(credentials, brokerAccount);
+    brokerSptr->fetchAllBalances(environment, credentials, MarketType::Spot);
+    brokerSptr->openPrivateStream(environment, credentials, MarketType::Spot);
 }
 
 QSharedPointer<BrokerAccountManager> UserAccount::brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials)
@@ -76,4 +75,16 @@ QSharedPointer<BrokerAccountManager> UserAccount::brokerAccount(BrokerType::Brok
     if(!brokerAccounts[broker][environment].contains(credentials))
         return QSharedPointer<BrokerAccountManager>();
     return brokerAccounts[broker][environment][credentials];
+}
+
+void UserAccount::onNewPrice(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, double price)
+{
+    QHashIterator<BrokerAccountCredentials, QSharedPointer<BrokerAccountManager> > i(brokerAccounts[broker][environment]);
+    while(i.hasNext())
+    {
+        i.next();
+        const auto &credentials = i.key();
+        const auto &brokerAccount = i.value();
+        brokerAccount->onNewPrice(market, pair, price);
+    }
 }

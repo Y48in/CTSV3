@@ -23,7 +23,8 @@ public:
     void setSwitchThreshold(double newSwitchThreshold);
 
     void onMarketPairEvaluationSet(TradingPair pair, MarketEvaluation evaluation);
-    void onBalanceAvailableChanged(Currency changedCurrency, double quantity);
+    void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
+    void onPriceAdded(TradingPair pair);
 
 signals:
     void createMarketBuyOrder(TradingPair pair, double quoteQuantity);
@@ -42,6 +43,7 @@ private:
     QHash<Currency, MarketEvaluation> evaluations;
     QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > allMarketsCategorizedAndSorted;
 
+    inline void attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity);
     // TODO: fill this
     QHash<Currency, QSet<Currency> > quoteToTradeableBases;
 };
