@@ -24,7 +24,40 @@ int main(int argc, char *argv[])
 
     Logger::initialize();
 
-    // BingX bingx;
+
+    // QNetworkAccessManager networkAccessManager;
+    // QNetworkRequest request;
+    // QUrl requestUrl {"https://open-api.bingx.com"};
+    // requestUrl.setPath(requestUrl.path().append("/openApi/spot/v1/common/symbols"));
+    // QUrlQuery urlQuery;
+    // urlQuery.addQueryItem("timestamp", QStringLiteral("%1").arg(QDateTime::currentMSecsSinceEpoch()));
+    // request.setUrl(requestUrl);
+    // QNetworkReply *reply;
+    // reply = networkAccessManager.get(request);
+    // QObject::connect(reply, &QNetworkReply::errorOccurred, &networkAccessManager, [&](QNetworkReply::NetworkError code) {
+    //     reply->deleteLater();
+    //     qDebug() << QStringLiteral("failed on network reply with code %1: %2").arg(code).arg(reply->errorString());
+    // });
+    // QObject::connect(reply, &QNetworkReply::finished, &networkAccessManager, [&]() {
+    //     reply->deleteLater();
+    //     if(reply->error() != QNetworkReply::NoError)
+    //         return;
+    //     QVariant statusCodeVariant = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+    //     if(!statusCodeVariant.isValid())
+    //     {
+    //         qDebug() << QStringLiteral("network reply doesn't have http return code data");
+    //         return;
+    //     }
+    //     int statusCode;
+    //     statusCode = statusCodeVariant.toInt();
+    //     qDebug() << "statusCode: " << statusCode;
+    //     QJsonDocument response = QJsonDocument::fromJson(reply->readAll());
+    //     qDebug() << "response:";
+    //     qDebug().noquote() << response.toJson();
+    // });
+
+
+    BingX bingx;
     // BrokerAccountCredentials credentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     // QTimer::singleShot(0, &bingx, [&]() {
     //     bingx.openPrivateStream(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
@@ -38,20 +71,29 @@ int main(int argc, char *argv[])
     //     bingx.subscribeCandles(BrokerEnvironment::MainNet, MarketType::Spot, CandleID {pair, TimeFrame::Min1});
     // });
 
+    QTimer::singleShot(0, &bingx, [&]() {
+        bingx.getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
+    });
 
-    QSharedPointer<Manager> manager {new Manager};
-    TradingPair tradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
-    manager->enableStrategy(StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
+    // BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
+    // QTimer::singleShot(0, &bingx, [&]() {
+    //     bingx.fetchAllBalances(BrokerEnvironment::MainNet, brokerAccountCredentials, MarketType::Spot);
+    // });
 
-    UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
-    QSharedPointer<UserAccount> userAccount {new UserAccount};
-    userAccount->setCredentials(userAccountCredentials);
-    manager->addUserAccount(userAccount);
-    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
-    BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
-    userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
-    userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials)->spotMarketManager()->setSwitchThreshold(0.1);
+    // QSharedPointer<Manager> manager {new Manager};
+    // TradingPair tradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
+    // manager->enableStrategy(StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
+
+    // UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
+    // QSharedPointer<UserAccount> userAccount {new UserAccount};
+    // userAccount->setCredentials(userAccountCredentials);
+    // manager->addUserAccount(userAccount);
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
+
+    // BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
+    // userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
+    // userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials)->spotMarketManager()->setSwitchThreshold(0.1);
 
     return app.exec();
 }

@@ -51,9 +51,11 @@ signals:
 public slots:
     void openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
     void extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
+    void getPairInfos(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market);
     void subscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
     void unSubscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
     void subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID);
+    void unSubscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID);
 
     void fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
 
@@ -90,15 +92,18 @@ private:
         RequestManager webSocketRequestManager;
     };
     int webSocketStreamMessageLimitIntervalMS {1000};
-    quint32 webSocketStreamMessageLimitAmount {8};
+    quint32 webSocketStreamMessageLimitAmount {9};
     struct WebSocketPublicDataStreamEndpoint : public WebSocketStreamEndpoint
     {
         WebSocketPublicDataStreamEndpoint(QUrl url) : WebSocketStreamEndpoint{url} {}
         WebSocketPublicDataStreamEndpoint() {}
         QTimer subscriptionTimer;
+        QTimer unsubscriptionTimer;
         QSet<TradingPair> tradeSubscriptionsRequired;
+        QSet<TradingPair> tradeUnsubscriptionsRequired;
         QSet<TradingPair> subscribedTrades;
         QSet<CandleID> candleSubscriptionsRequired;
+        QSet<CandleID> candleUnsubscriptionsRequired;
         QSet<CandleID> subscribedCandles;
     };
     struct WebSocketPrivateStreamEndpoint : public WebSocketStreamEndpoint
@@ -133,9 +138,13 @@ private:
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSet<TradingPair> > > tradeSubscriptions;
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSet<CandleID> > > candleSubscriptions;
     void attemptPublicStreamSubscriptions(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint);
+    void attemptPublicStreamUnsubscriptions(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpoint);
     void checkPublicStreamAllSubscriptionsFinished(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr);
+    void checkPublicStreamAllUnsubscriptionsFinished(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr);
     bool attemptPublicStreamTradeSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, TradingPair pair);
+    bool attemptPublicStreamTradeUnsubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, TradingPair pair);
     bool attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, CandleID candleID);
+    bool attemptPublicStreamCandleUnsubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, CandleID candleID);
     inline QString getSymbolStringForPair(const TradingPair &pair);
     inline QString getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame);
     QHash<QString, TimeFrame::TimeFrameEnum> timeFrameStringToEnumHash;
@@ -144,6 +153,15 @@ private:
     QHash<MarketType::MarketTypeEnum, qint64> m_candleCountLimitPerRequest;
     QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleHistoryRequestTimeFrames;
     QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleStreamTimeFrames;
+    struct PairInfo {
+        QString symbol;
+        double priceStep;
+        double baseQuantityStep;
+        double minNotional;
+        double maxNotional;
+    };
+    QHash<TradingPair, PairInfo> pairInfos;
+    QSet<TradingPair> tradeablePairs;
 };
 
 #endif // BINGX_H

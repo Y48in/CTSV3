@@ -31,7 +31,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         WaveStrategy *waveStrategyRawPtr = new WaveStrategy;
         QSharedPointer<WaveStrategy> waveStrategySptr {waveStrategyRawPtr, [=, this](WaveStrategy *obj) {
                                                           obj->deleteLater();
-                                                          tradeSubscriptions[broker][environment][market][pair].remove(obj);
+                                                          // tradeSubscriptions[broker][environment][market][pair].remove(obj);
                                                           if(!brokers.contains(broker))
                                                               return;
                                                           auto &brokerSptr = brokers[broker];
@@ -39,9 +39,9 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
                                                               brokerSptr->unSubscribeTrades(environment, market, pair);
                                                       }};
         strategySptr = waveStrategySptr;
-        if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
-            brokerSptr->subscribeTrades(environment, market, pair);
-        tradeSubscriptions[broker][environment][market][pair].insert(waveStrategySptr.get());
+        // if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+            // brokerSptr->subscribeTrades(environment, market, pair);
+        // tradeSubscriptions[broker][environment][market][pair].insert(waveStrategySptr.get());
     }
     break;
     default:
@@ -171,11 +171,12 @@ void Manager::initializeBrokers()
                 tradeModuleRawPtr->onNewTrade(newTradeReport);
             }
         });
-        QObject::connect(broker, &IBroker::spotBalanceChanged, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, double freeQuantity, double lockedQuantity) {
-            should also save user account data inside brokers
+        QObject::connect(broker, &IBroker::spotBalanceChanged, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, CurrencyBalanceStatus balance) {
+            // should also save user account data inside brokers
         });
     };
     bingX.reset(new BingX);
+    bingX->getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
     brokers[BrokerType::BingX] = bingX;
     connectBrokerSignals(bingX.get());
 }

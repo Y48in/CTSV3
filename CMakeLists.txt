@@ -62,6 +62,7 @@ qt_add_qml_module(appCTS
     SOURCES MarketInvestmentPlan.h
     SOURCES BalanceLimitType.h
     SOURCES weightedaveragepricetracker.h weightedaveragepricetracker.cpp
+    SOURCES CurrencyBalanceStatus.h
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

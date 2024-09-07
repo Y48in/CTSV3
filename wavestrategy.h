@@ -55,7 +55,7 @@ private:
     quint64 m_tickID;
 };
 
-class WaveStrategy : public StrategyModuleBase, public ITradeModule
+class WaveStrategy : public StrategyModuleBase
 {
     Q_OBJECT
     Q_INTERFACES(StrategyModuleBase)

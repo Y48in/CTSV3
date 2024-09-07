@@ -11,6 +11,7 @@
 #include "CandleData.h"
 #include "NewTradeReport.h"
 #include "CandleID.h"
+#include "CurrencyBalanceStatus.h"
 
 class IBroker : public QObject
 {
@@ -27,15 +28,19 @@ public:
     // virtual double minTradeabeBaseQuantity(const Currency &baseCurrency, const Currency &quoteCurrency) const = 0;
 
 signals:
-    void spotBalanceChanged(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, double freeQuantity, double lockedQuantity);
+    void tradeablePairsUpdated(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QSet<TradingPair> newTradeablePairs);
+    void spotBalanceChanged(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, CurrencyBalanceStatus balance);
+    void spotBalancesFetched(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QList<CurrencyBalanceStatus> balances);
     void newCandle(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QSharedPointer<CandleData> newCandleDataReport);
     void newTrade(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<NewTradeReport> newTradeReport);
 
 public slots:
     virtual void openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market) = 0;
+    virtual void getPairInfos(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;
     virtual void subscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair) = 0;
     virtual void unSubscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair) = 0;
     virtual void subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID) = 0;
+    virtual void unSubscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID) = 0;
 
     virtual void fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market) = 0;
 };
