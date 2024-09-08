@@ -8,6 +8,14 @@ struct MarketEvaluation
 {
     MarketStatus::MarketStatusEnum marketStatus;
     ReliableDouble profitabilityIndex;
+    bool investOpportunityOpen;
+
+    bool operator==(const MarketEvaluation &other) const
+    {
+        return marketStatus == other.marketStatus
+               && investOpportunityOpen == other.investOpportunityOpen
+               && profitabilityIndex == other.profitabilityIndex;
+    }
 };
 
 #endif // MARKETEVALUATION_H

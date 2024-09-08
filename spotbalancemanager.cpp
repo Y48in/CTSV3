@@ -15,12 +15,10 @@ double SpotBalanceManager::investLimit(const Currency &basisQuoteCurrency, const
     // if can't calculate limit for any reason, we return 0
     // if unlimited, we return -1
     const auto &assetObject = assets[baseCurrency];
-    QHashIterator<BalanceLimitType::BalanceLimitTypeEnum, double> i(assetObject.limits);
     double limitAmount {-1};
     bool initialized {false};
-    while(i.hasNext())
+    for(auto i = assetObject.limits.cbegin(), end = assetObject.limits.cend(); i != end; ++i)
     {
-        i.next();
         const auto &thisLimitType = i.key();
         const auto &thisLimitValue = i.value();
         double thisLimitAmount;
@@ -69,10 +67,8 @@ double SpotBalanceManager::investedQuantity(const Currency &currency)
     result += assetObject.balance.freeQuantityReportedByExchange;
     result += assetObject.balance.blockedQuantityReportedByExchange;
     result += assetObject.balance.pendingDeposit;
-    QHashIterator<Currency, QSet<QString> > i(assetObject.balance.blockedQuoteCurrenciesForThisTransactions);
-    while(i.hasNext())
+    for(auto i = assetObject.balance.blockedQuoteCurrenciesForThisTransactions.cbegin(), end = assetObject.balance.blockedQuoteCurrenciesForThisTransactions.cend(); i != end; ++i)
     {
-        i.next();
         const auto &quoteCurrency = i.key();
         const auto &relatedTransactionIDs = i.value();
         for(const auto &transactionID : relatedTransactionIDs)
@@ -80,10 +76,8 @@ double SpotBalanceManager::investedQuantity(const Currency &currency)
             // TODO: complete
         }
     }
-    i = assetObject.balance.pendingQuoteCurrenciesAsQuoteForThisTransactions;
-    while(i.hasNext())
+    for(auto i = assetObject.balance.pendingQuoteCurrenciesAsQuoteForThisTransactions.cbegin(), end = assetObject.balance.pendingQuoteCurrenciesAsQuoteForThisTransactions.cend(); i != end; ++i)
     {
-        i.next();
         const auto &quoteCurrency = i.key();
         const auto &relatedTransactionIDs = i.value();
         for(const auto &transactionID : relatedTransactionIDs)

@@ -8,10 +8,8 @@ UserAccount::UserAccount(QObject *parent)
     // connect market selector output (filtered evaluations) to target BrokerAccount
     QObject::connect(&m_marketSelector, &MarketSelector::brokerMarketPairFilteredEvaluationSet, this, [&](BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation) {
         auto &recipientBrokerAccounts = brokerAccounts[broker][environment];
-        QHashIterator<BrokerAccountCredentials, QSharedPointer<BrokerAccountManager> > i(recipientBrokerAccounts);
-        while(i.hasNext())
+        for(auto i = recipientBrokerAccounts.cbegin(), end = recipientBrokerAccounts.cend(); i != end; ++i)
         {
-            i.next();
             const auto &brokerAccountCredentials = i.key();
             const auto &brokerAccountBaseSptr = i.value();
             brokerAccountBaseSptr->onMarketPairEvaluationSet(market, pair, evaluation);
@@ -79,10 +77,8 @@ QSharedPointer<BrokerAccountManager> UserAccount::brokerAccount(BrokerType::Brok
 
 void UserAccount::onNewPrice(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, double price)
 {
-    QHashIterator<BrokerAccountCredentials, QSharedPointer<BrokerAccountManager> > i(brokerAccounts[broker][environment]);
-    while(i.hasNext())
+    for(auto i = brokerAccounts[broker][environment].cbegin(), end = brokerAccounts[broker][environment].cend(); i != end; ++i)
     {
-        i.next();
         const auto &credentials = i.key();
         const auto &brokerAccount = i.value();
         brokerAccount->onNewPrice(market, pair, price);

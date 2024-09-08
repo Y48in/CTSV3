@@ -10,6 +10,7 @@ class SpotOrderManagerBase : public QObject
     Q_OBJECT
 public:
     explicit SpotOrderManagerBase(QObject *parent = nullptr);
+    virtual ~SpotOrderManagerBase() {}
 
     virtual void placeMarketBuyOrder(TradingPair pair, double quoteQuantity) = 0;
     virtual void placeMarketSellOrder(TradingPair pair, double baseQuantity) = 0;

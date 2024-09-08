@@ -30,7 +30,7 @@ void WeightedAveragePriceTracker::onNewTrade(QSharedPointer<NewTradeReport> newT
     haveNewTrades = true;
     if(lastPriceUpdateTime.isNull())
         lastPriceUpdateTime = newTrade->time;
-    if(!lastPriceUpdateTime.isNull() && lastPriceUpdateTime.msecsTo(newTrade->time) >= 1000)
+    if(!lastPriceUpdateTime.isNull() && lastPriceUpdateTime.msecsTo(newTrade->time) >= priceUpdateTimer.interval())
     {
         lastPriceUpdateTime = newTrade->time;
         handlePriceUpdateTimerTimeout();
@@ -52,6 +52,7 @@ void WeightedAveragePriceTracker::onNewTrade(QSharedPointer<NewTradeReport> newT
 void WeightedAveragePriceTracker::setPriceUpdateIntervalMS(int intervalMS)
 {
     priceUpdateTimer.setInterval(intervalMS);
+    priceUpdateTimer.start();
 }
 
 void WeightedAveragePriceTracker::setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice)

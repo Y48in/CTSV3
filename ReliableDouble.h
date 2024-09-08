@@ -14,11 +14,11 @@ struct ReliableDouble
     {
         return value;
     }
-    bool operator==(const ReliableDouble &e2)
+    bool operator==(const ReliableDouble &e2) const
     {
         return qFuzzyCompare(value, e2.value);
     }
-    bool operator<(const ReliableDouble &e2)
+    bool operator<(const ReliableDouble &e2) const
     {
         if(qFuzzyCompare(value, e2.value))
             return false;

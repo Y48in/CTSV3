@@ -46,13 +46,15 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
         return;
     if(changedCurrency.type == CoinType::StableCoin)
     {
-        QMapIterator<ReliableDouble, QSet<Currency> > i(allMarketsCategorizedAndSorted[MarketStatus::Rising]);
-        i.toBack();
-        while(i.hasPrevious()) {
-            i.previous();
-            const auto &profitabilityIndex = i.key();
-            const auto &currencies = i.value();
-            attemptInvestment(currencies, changedCurrency, newQuantity);
+        auto i = allMarketsCategorizedAndSorted[MarketStatus::Rising].cend(), begin = allMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin();
+        if(i != begin)
+        {
+            do {
+                --i;
+                const auto &profitabilityIndex = i.key();
+                const auto &currencies = i.value();
+                attemptInvestment(currencies, changedCurrency, newQuantity);
+            } while (i != begin);
         }
     }
     else
@@ -60,26 +62,30 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
         const auto &currentEvaluation = evaluations[changedCurrency];
         if(currentEvaluation.marketStatus == MarketStatus::Rising)
         {
-            QMapIterator<ReliableDouble, QSet<Currency> > i(allMarketsCategorizedAndSorted[MarketStatus::Rising]);
-            i.toBack();
-            while(i.hasPrevious()) {
-                i.previous();
-                const auto &profitabilityIndex = i.key();
-                if((profitabilityIndex-currentEvaluation.profitabilityIndex)/currentEvaluation.profitabilityIndex < m_switchThreshold)
-                    return;
-                const auto &currencies = i.value();
-                attemptInvestment(currencies, changedCurrency, newQuantity);
+            auto i = allMarketsCategorizedAndSorted[MarketStatus::Rising].cend(), begin = allMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin();
+            if(i != begin)
+            {
+                do {
+                    --i;
+                    const auto &profitabilityIndex = i.key();
+                    if((profitabilityIndex-currentEvaluation.profitabilityIndex)/currentEvaluation.profitabilityIndex < m_switchThreshold)
+                        return;
+                    const auto &currencies = i.value();
+                    attemptInvestment(currencies, changedCurrency, newQuantity);
+                } while (i != begin);
             }
         }
         else
         {
-            QMapIterator<ReliableDouble, QSet<Currency> > i(allMarketsCategorizedAndSorted[MarketStatus::Rising]);
-            i.toBack();
-            while(i.hasPrevious()) {
-                i.previous();
-                const auto &profitabilityIndex = i.key();
-                const auto &currencies = i.value();
-                attemptInvestment(currencies, changedCurrency, newQuantity);
+            auto i = allMarketsCategorizedAndSorted[MarketStatus::Rising].cend(), begin = allMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin();
+            if(i != begin)
+            {
+                do {
+                    --i;
+                    const auto &profitabilityIndex = i.key();
+                    const auto &currencies = i.value();
+                    attemptInvestment(currencies, changedCurrency, newQuantity);
+                } while (i != begin);
             }
         }
     }

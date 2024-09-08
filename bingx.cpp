@@ -290,7 +290,7 @@ void BingX::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environmen
                 balance.currency = Currency {balanceObject.value("asset").toString()};
                 balance.free = balanceObject.value("free").toDouble();
                 balance.blocked = balanceObject.value("locked").toDouble();
-                balancesArray.append(balance);
+                balances.append(balance);
             }
             emit spotBalancesFetched(environment, credentials, balances);
         }
@@ -402,10 +402,8 @@ void BingX::sendWebSocketStreamRequest(QHash<QString, QString> params, std::func
     webSocketEndpointObject.webSocketRequestManager.addJsonRequest(requestID, responseHandler);
     QJsonObject requestJson;
     requestJson.insert("id", requestID);
-    QHashIterator<QString, QString> i(params);
-    while(i.hasNext())
+    for(auto i = params.cbegin(), end = params.cend(); i != end; ++i)
     {
-        i.next();
         const auto &key = i.key();
         const auto &value = i.value();
         requestJson.insert(key, value);
@@ -563,10 +561,8 @@ void BingX::sendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironm
     requestUrl.setPath(requestUrl.path().append(apiRESTRequestEndpoint));
     QUrlQuery urlQuery;
     {
-        QMapIterator<QString, QString> i(parameters);
-        while(i.hasNext())
+        for(auto i = parameters.cbegin(), end = parameters.cend(); i != end; ++i)
         {
-            i.next();
             auto &paramName = i.key();
             auto &paramValue = i.value();
             urlQuery.addQueryItem(paramName, QUrl::toPercentEncoding(paramValue));

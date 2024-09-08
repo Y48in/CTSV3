@@ -31,7 +31,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         WaveStrategy *waveStrategyRawPtr = new WaveStrategy;
         QSharedPointer<WaveStrategy> waveStrategySptr {waveStrategyRawPtr, [=, this](WaveStrategy *obj) {
                                                           obj->deleteLater();
-                                                          // tradeSubscriptions[broker][environment][market][pair].remove(obj);
+                                                          tradeSubscriptions[broker][environment][market][pair].remove(obj);
                                                           if(!brokers.contains(broker))
                                                               return;
                                                           auto &brokerSptr = brokers[broker];
@@ -39,9 +39,9 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
                                                               brokerSptr->unSubscribeTrades(environment, market, pair);
                                                       }};
         strategySptr = waveStrategySptr;
-        // if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
-            // brokerSptr->subscribeTrades(environment, market, pair);
-        // tradeSubscriptions[broker][environment][market][pair].insert(waveStrategySptr.get());
+        if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+            brokerSptr->subscribeTrades(environment, market, pair);
+        tradeSubscriptions[broker][environment][market][pair].insert(waveStrategySptr.get());
     }
     break;
     default:
@@ -207,10 +207,8 @@ QSharedPointer<WeightedAveragePriceTracker> Manager::createAndReturnPriceModule(
             brokerSptr->subscribeTrades(environment, market, pair);
         tradeSubscriptions[broker][environment][market][pair].insert(priceModuleRawPtr);
         QObject::connect(priceModuleRawPtr, &WeightedAveragePriceTracker::newPrice, this, [=, this](double price) {
-            QHashIterator<UserAccountCredentials, QSharedPointer<UserAccount> > i(m_userAccounts);
-            while(i.hasNext())
+            for(auto i = m_userAccounts.cbegin(), end = m_userAccounts.cend(); i != end; ++i)
             {
-                i.next();
                 const auto &credentials = i.key();
                 const auto &userAccountSptr = i.value();
                 userAccountSptr->onNewPrice(broker, environment, market, pair, price);

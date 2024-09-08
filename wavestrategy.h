@@ -9,89 +9,92 @@
 #include <QDateTime>
 #include <QMap>
 #include <QMapIterator>
+#include <QDateTime>
 
 #include "ITradeModule.h"
-#include "OrderSide.h"
 #include "strategymodulebase.h"
 
-class PriceChangeTick : public QObject
+class PriceTick : public QObject
 {
     Q_OBJECT
 public:
-    explicit PriceChangeTick(int expireIntervalMS, QObject *parent = nullptr)
+    explicit PriceTick(QDateTime registerTime, double price, quint64 id, QObject *parent = nullptr)
         : QObject{parent}
+        , m_registerTime(registerTime)
+        , m_price{price}
+        , m_id{id}
     {
-        expireTimer.setInterval(expireIntervalMS);
-        QObject::connect(&expireTimer, &QTimer::timeout, this, &PriceChangeTick::expired);
-        expireTimer.start();
+        // expireTimer.setInterval(expireIntervalMS);
+        // QObject::connect(&expireTimer, &QTimer::timeout, this, &PriceTick::expired);
+        // expireTimer.start();
     };
-
-    OrderSide::OrderSideEnum direction() const {return m_direction;}
-    void setDirection(const OrderSide::OrderSideEnum &newDirection) {m_direction = newDirection;}
-
-    quint64 tickTookMS() const {return m_tickTookMS;}
-    void setTickTookMS(quint64 newTickTookMS) {m_tickTookMS = newTickTookMS;}
-
-    double tickRelativeChangeRate() const {return m_tickRelativeChangeRate;}
-    void setTickRelativeChangeRate(double newTickRelativeChangeRate) {m_tickRelativeChangeRate = newTickRelativeChangeRate;}
-
-    QDateTime triggerTime() const {return m_triggerTime;}
-    void setTriggerTime(const QDateTime &newTriggerTime) {m_triggerTime = newTriggerTime;}
-
-    quint64 tickID() const {return m_tickID;}
-    void setTickID(quint64 newTickID) {m_tickID = newTickID;}
+    QDateTime registerTime() const {return m_registerTime;}
+    double elapsedHour(QDateTime laterTime) const {return m_registerTime.msecsTo(laterTime)/static_cast<double>(1000*60*60);}
+    ReliableDouble price() const {return m_price;}
+    quint64 id() const {return m_id;}
 
 signals:
     void expired();
 
 private:
-    QTimer expireTimer {this};
-    OrderSide::OrderSideEnum m_direction;
-    // duration it took this tick to get triggered
-    quint64 m_tickTookMS;
-    // amount of change of this tick's price relative to the last tick's price
-    double m_tickRelativeChangeRate;
-    QDateTime m_triggerTime;
-    quint64 m_tickID;
+    QDateTime m_registerTime;
+    // QTimer expireTimer {this};
+    ReliableDouble m_price;
+    quint64 m_id;
 };
 
-class WaveStrategy : public StrategyModuleBase
+class WaveStrategy : public StrategyModuleBase, public ITradeModule
 {
     Q_OBJECT
     Q_INTERFACES(StrategyModuleBase)
 public:
     explicit WaveStrategy(QObject *parent = nullptr);
 
-    double tickThreshold() const;
-    int tickExpireIntervalMS() const;
+    int priceUpdateIntervalMS() const;
+    double priceImmediateUpdateThreshold() const;
 
-    void onNewPrice(double price);
+    void onNewTrade(QSharedPointer<NewTradeReport> newTrade);
+
+    void onNewPrice(QDateTime priceTime, double price);
 
 signals:
-    void newTick(QSharedPointer<PriceChangeTick> tick);
+    void newPrice(double price);
 
 public slots:
-    void setTickExpireIntervalMS(int newTickExpireIntervalMS);
-    void setTickThreshold(double newTickThreshold);
+    void setPriceUpdateIntervalMS(int intervalMS);
+    void setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice);
 
 private slots:
-    void onNewTick(QSharedPointer<PriceChangeTick> tick);
+    void handlePriceUpdateTimerTimeout();
 
 private:
-    // price level logic
-    bool firstPriceFetched {false};
-    double lastTickPrice;
-    // amount of change in price required to generate a tick
-    double m_tickThreshold {0.05};
-    int m_tickExpireIntervalMS {1000*60*60};
-    // time it took the tick to get emitted
-    QElapsedTimer tickTookTimer;
+    // trade level logic
+    QDateTime lastPriceUpdateTime;
+    QTimer priceUpdateTimer {this};
+    double tradedVolume {0};
+    double weightedAveragePrice {0};
+    bool haveNewTrades {false};
+    double lastPrice {0};
+    double m_priceImmediateUpdateThreshold {0.05};
 
-    // market movement level logic
-    quint64 lastTickID {0};
-    inline quint64 getNextTickID() {return ++lastTickID;}
-    QMap<quint64, QSharedPointer<PriceChangeTick> > recentTicks;
-    inline void evaluateMarketStatus();
+    // price level logic
+    // int channelWidthMS {1000*60*30};
+    double exchangeFeePerTransaction {0.001};
+    // height divided to channel height ratio. NOTE: this should be less than 0.5
+    double normalizedInvestableDistanceFromEdges {0.2};
+    double minimumNormalizedChannelHeight {2*exchangeFeePerTransaction/(1-2*normalizedInvestableDistanceFromEdges)};
+    double normalizedTriggerHeight {0.05};
+    double normalizedStopLoss {0.2};
+    quint64 lastPriceID {0};
+    inline quint64 getPriceUniqueID() {return ++lastPriceID;};
+    // this is our channel's price ticks
+    QMap<ReliableDouble, QMap<quint64, PriceTick *> > tickByPriceMap;
+    QMap<quint64, PriceTick *> tickByIDMap;
+    MarketEvaluation lastEvaluation;
+    inline void updateEvaluation(MarketEvaluation evaluation);
+    inline void removePriceTick(PriceTick *tick);
+    void cutFromLastHighestPrice();
+    void cutFromLastLowestPrice();
 };
 
 #endif // WAVESTRATEGY_H
