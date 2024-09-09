@@ -17,9 +17,14 @@ UserAccount::UserAccount(QObject *parent)
     });
 }
 
-void UserAccount::setBrokersSptr(QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *brokersSptr)
+void UserAccount::setBrokersPtr(QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *brokersSptr)
 {
     m_brokers = brokersSptr;
+}
+
+void UserAccount::setPriceTrackersPtr(QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > > > *priceTrackersPtr)
+{
+    m_priceTrackers = priceTrackersPtr;
 }
 
 UserAccountCredentials UserAccount::credentials() const
@@ -56,6 +61,7 @@ void UserAccount::addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvi
     // default:
     //     return;
     // }
+    brokerAccount->setPriceTrackers((*m_priceTrackers)[broker][environment]);
     brokerAccount->setCredentials(credentials);
     brokerAccount->setBrokerType(broker);
     brokerAccount->setEnvironment(environment);
@@ -73,14 +79,4 @@ QSharedPointer<BrokerAccountManager> UserAccount::brokerAccount(BrokerType::Brok
     if(!brokerAccounts[broker][environment].contains(credentials))
         return QSharedPointer<BrokerAccountManager>();
     return brokerAccounts[broker][environment][credentials];
-}
-
-void UserAccount::onNewPrice(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, double price)
-{
-    for(auto i = brokerAccounts[broker][environment].cbegin(), end = brokerAccounts[broker][environment].cend(); i != end; ++i)
-    {
-        const auto &credentials = i.key();
-        const auto &brokerAccount = i.value();
-        brokerAccount->onNewPrice(market, pair, price);
-    }
 }

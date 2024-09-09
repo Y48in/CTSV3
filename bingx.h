@@ -36,6 +36,7 @@
 #include "requestmanager.h"
 #include "BingXSpotOrderUpdateReport.h"
 #include "RateLimit.h"
+#include "bingxspotorder.h"
 
 class BingX : public IBroker
 {
@@ -44,6 +45,14 @@ class BingX : public IBroker
 public:
     explicit BingX(QObject *parent = nullptr);
     BrokerType::BrokerTypeEnum brokerType() const;
+
+    bool isTradeable(const TradingPair &pair);
+    double pairPriceStep(const TradingPair &pair);
+    double pairBaseQuantityStep(const TradingPair &pair);
+    double pairMinNotional(const TradingPair &pair);
+    double pairMaxNotional(const TradingPair &pair);
+
+    void placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<BingXSpotOrder> spotOrder);
 
 signals:
     void spotOrderUpdateReport(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, BingXSpotOrderUpdateReport report);

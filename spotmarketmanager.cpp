@@ -4,12 +4,12 @@ SpotMarketManager::SpotMarketManager(SpotBalanceManager &balanceManager, QObject
     : QObject{parent}
     , m_balanceManager(balanceManager)
 {
-    QObject::connect(&m_balanceManager, &SpotBalanceManager::priceAdded, this, &SpotMarketManager::onPriceAdded);
 }
 
-void SpotMarketManager::setBroker(QSharedPointer<IBroker> newBroker)
+void SpotMarketManager::setPriceTracker(QSharedPointer<PriceTracker> priceTracker)
 {
-    m_broker = newBroker;
+    m_priceTracker = priceTracker;
+    QObject::connect(m_priceTracker.get(), &PriceTracker::newPriceAdded, this, &SpotMarketManager::onPriceAdded);
 }
 
 double SpotMarketManager::switchThreshold() const
@@ -91,7 +91,7 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
     }
 }
 
-void SpotMarketManager::onPriceAdded(TradingPair pair)
+void SpotMarketManager::onPriceAdded(const TradingPair &pair)
 {
     if(pair.quoteCurrency == m_referenceCurrency)
     {
@@ -103,39 +103,39 @@ void SpotMarketManager::onPriceAdded(TradingPair pair)
 void SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity)
 {
     auto invest = [&](const Currency &baseCurrency, double amount) -> bool {
-        if(m_balanceManager.hasPrice(baseCurrency, quoteCurrency))
-            emit createMarketBuyOrder(TradingPair {baseCurrency, quoteCurrency}, amount);
-        else if(m_balanceManager.hasPrice(quoteCurrency, m_referenceCurrency))
-            emit createMarketSellOrder(TradingPair {quoteCurrency, m_referenceCurrency}, amount);
-        else
-            return false;
+        // if(m_balanceManager.hasPrice(baseCurrency, quoteCurrency))
+        //     emit createMarketBuyOrder(TradingPair {baseCurrency, quoteCurrency}, amount);
+        // else if(m_balanceManager.hasPrice(quoteCurrency, m_referenceCurrency))
+        //     emit createMarketSellOrder(TradingPair {quoteCurrency, m_referenceCurrency}, amount);
+        // else
+        //     return false;
         return true;
     };
     for(const auto &baseCurrency : std::as_const(baseCurrencies))
     {
-        if(m_balanceManager.isInvestLimited(baseCurrency))
-        {
-            double investLimit = m_balanceManager.investLimit(quoteCurrency, baseCurrency);
-            double investedAmount = m_balanceManager.investedQuantity(baseCurrency) * m_balanceManager.price(baseCurrency, quoteCurrency);
-            if(investedAmount > microBalanceRegulatorCoefficient * investLimit)
-                continue;
-            double permittableQuoteInvest = investLimit - investedAmount;
-            if(quoteQuantity > permittableQuoteInvest)
-            {
-                if(!invest(baseCurrency, permittableQuoteInvest))
-                    return;
-                quoteQuantity -= permittableQuoteInvest;
-            }
-            else
-            {
-                invest(baseCurrency, quoteQuantity);
-                return;
-            }
-        }
-        else
-        {
-            invest(baseCurrency, quoteQuantity);
-            return;
-        }
+        // if(m_balanceManager.isInvestLimited(baseCurrency))
+        // {
+        //     double investLimit = m_balanceManager.investLimit(quoteCurrency, baseCurrency);
+        //     double investedAmount = m_balanceManager.investedQuantity(baseCurrency) * m_balanceManager.price(baseCurrency, quoteCurrency);
+        //     if(investedAmount > microBalanceRegulatorCoefficient * investLimit)
+        //         continue;
+        //     double permittableQuoteInvest = investLimit - investedAmount;
+        //     if(quoteQuantity > permittableQuoteInvest)
+        //     {
+        //         if(!invest(baseCurrency, permittableQuoteInvest))
+        //             return;
+        //         quoteQuantity -= permittableQuoteInvest;
+        //     }
+        //     else
+        //     {
+        //         invest(baseCurrency, quoteQuantity);
+        //         return;
+        //     }
+        // }
+        // else
+        // {
+        //     invest(baseCurrency, quoteQuantity);
+        //     return;
+        // }
     }
 }

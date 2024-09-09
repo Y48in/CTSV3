@@ -34,6 +34,83 @@ BrokerType::BrokerTypeEnum BingX::brokerType() const
     return BrokerType::BingX;
 }
 
+bool BingX::isTradeable(const TradingPair &pair)
+{
+    return tradeablePairs.contains(pair);
+}
+
+double BingX::pairPriceStep(const TradingPair &pair)
+{
+    return pairInfos[pair].priceStep;
+}
+
+double BingX::pairBaseQuantityStep(const TradingPair &pair)
+{
+    return pairInfos[pair].baseQuantityStep;
+}
+
+double BingX::pairMinNotional(const TradingPair &pair)
+{
+    return pairInfos[pair].minNotional;
+}
+
+double BingX::pairMaxNotional(const TradingPair &pair)
+{
+    return pairInfos[pair].maxNotional;
+}
+
+void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<BingXSpotOrder> spotOrder)
+{
+    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+    auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
+    auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
+        // indicates a successful response
+        if(statusCode == 200)
+        {
+            recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 placeSpotOrder for orderID %3 success").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+            QJsonObject responseObject = response.object();
+        }
+        else
+        {
+            int errorCode = errorObject.value("code").toInt();
+            QString errorDescription = errorObject.value("msg").toString();
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 placeSpotOrder received status %3: request failed with error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString()).arg(statusCode).arg(errorCode).arg(errorDescription));
+        }
+    };
+    QMap<QString, QString> parameters;
+    parameters.insert("symbol", pairInfos[spotOrder->pair].symbol);
+    parameters.insert("side", spotOrder->side == OrderSide::Buy ? "BUY" : "SELL");
+    switch (spotOrder->type) {
+    case BingXSpotOrderType::Market:
+    {
+        parameters.insert("type", "MARKET");
+        if(spotOrder->quantity < 0)
+            parameters.insert("quoteOrderQty", QStringLiteral("%1").arg(spotOrder->quoteOrderQuantity, 0, 'f'));
+        else
+            parameters.insert("quantity", QStringLiteral("%1").arg(spotOrder->quantity, 0, 'f'));
+        if(!spotOrder->userOrderID.isEmpty())
+            parameters.insert("newClientOrderId", spotOrder->userOrderID);
+        if(spotOrder->timeInForce != BingXTimeInForce::GTC)
+        {
+            switch (spotOrder->timeInForce) {
+            case BingXTimeInForce::IOC:
+                parameters.insert("timeInForce", "IOC");
+                break;
+            case BingXTimeInForce::PostOnly:
+                parameters.insert("timeInForce", "PostOnly");
+                break;
+            default:
+                return;
+            }
+        }
+    }
+    break;
+    default:
+        return;
+    }
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, MarketType::Spot, "placeSpotOrder", 0, "/openApi/spot/v1/trade/order", HTTPRequestType::POST, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+}
+
 void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market)
 {
     if(market != MarketType::Spot)

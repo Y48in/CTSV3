@@ -1,8 +1,15 @@
 #include "brokeraccountmanager.h"
+#include "bingxordermanager.h"
 
 BrokerAccountManager::BrokerAccountManager(QObject *parent)
     : QObject{parent}
 {
+    QObject::connect(&m_spotMarketManager, &SpotMarketManager::createMarketBuyOrder, this, [&](TradingPair pair, double quoteQuantity) {
+        orderManager->placeMarketBuyOrder(m_environment, m_credentials, pair, quoteQuantity);
+    });
+    QObject::connect(&m_spotMarketManager, &SpotMarketManager::createMarketSellOrder, this, [&](TradingPair pair, double baseQuantity) {
+        orderManager->placeMarketSellOrder(m_environment, m_credentials, pair, baseQuantity);
+    });
 }
 
 BrokerAccountCredentials BrokerAccountManager::credentials() const
@@ -23,6 +30,15 @@ BrokerType::BrokerTypeEnum BrokerAccountManager::brokerType() const
 void BrokerAccountManager::setBrokerType(const BrokerType::BrokerTypeEnum &newBrokerType)
 {
     m_brokerType = newBrokerType;
+    switch (m_brokerType) {
+    case BrokerType::BingX:
+    {
+        orderManager.reset(new BingXOrderManager);
+    }
+    break;
+    default:
+        break;
+    }
 }
 
 BrokerEnvironment::BrokerEnvironmentEnum BrokerAccountManager::environment() const
@@ -38,28 +54,21 @@ void BrokerAccountManager::setEnvironment(const BrokerEnvironment::BrokerEnviron
 void BrokerAccountManager::setBrokerObject(QSharedPointer<IBroker> brokerSptr)
 {
     broker = brokerSptr;
-    // auto bingXSptr = brokerSptr.dynamicCast<BingX>();
-    // if(!bingXSptr)
-    //     return;
-    // bingX = bingXSptr;
+    // not needed. placed for easier debug if we change code (you will know better what the problem is if something doesn't work, rather than the program crashing)
+    if(orderManager)
+        orderManager->setBroker(brokerSptr);
+}
+
+void BrokerAccountManager::setPriceTrackers(QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > priceTrackers)
+{
+    m_priceTrackers = priceTrackers;
+    spotBalanceManager.setPriceTracker(m_priceTrackers[MarketType::Spot]);
+    m_spotMarketManager.setPriceTracker(m_priceTrackers[MarketType::Spot]);
 }
 
 SpotMarketManager *BrokerAccountManager::spotMarketManager()
 {
     return &m_spotMarketManager;
-}
-
-void BrokerAccountManager::onNewPrice(MarketType::MarketTypeEnum market, TradingPair pair, double price)
-{
-    switch (market) {
-    case MarketType::Spot:
-    {
-        spotBalanceManager.onNewPrice(pair, price);
-    }
-    break;
-    default:
-        break;
-    }
 }
 
 void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)

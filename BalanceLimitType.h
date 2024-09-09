@@ -2,7 +2,6 @@
 #define BALANCELIMITTYPE_H
 
 #include <QObject>
-#include <QMetaType>
 
 class BalanceLimitType : public QObject
 {

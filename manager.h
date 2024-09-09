@@ -9,9 +9,11 @@
 
 #include "BrokerType.h"
 #include "BrokerEnvironment.h"
+#include "IPriceModule.h"
 #include "MarketType.h"
 #include "TradingPair.h"
 #include "StrategyType.h"
+#include "pricetracker.h"
 #include "strategymodulebase.h"
 #include "IBroker.h"
 #include "bingx.h"
@@ -38,6 +40,7 @@ public slots:
     QSharedPointer<UserAccount> userAccount(UserAccountCredentials credentials);
     void addUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
     void removeUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
+    void enableTradeBasedPriceModule(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
 
 private slots:
 
@@ -49,12 +52,15 @@ private:
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<ITradeModule *> > > > > tradeSubscriptions;
 
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyModuleBase> > > > > > activeStrategies;
-    QSharedPointer<WeightedAveragePriceTracker> createAndReturnPriceModule(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair);
-    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QWeakPointer<WeightedAveragePriceTracker> > > > > priceModules;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<IPriceModule *> > > > > priceSubscriptions;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<WeightedAveragePriceTracker> > > > > tradeBasedPriceModules;
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyPlug> > > > > > strategyPlugs;
 
     QHash<UserAccountCredentials, QSharedPointer<UserAccount> > m_userAccounts;
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<UserAccountCredentials> > > > > > plugResultSubscriptions;
+
+    void initializePriceTrackers();
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > > > priceTrackers;
 };
 
 #endif // MANAGER_H

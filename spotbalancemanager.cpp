@@ -4,6 +4,13 @@ SpotBalanceManager::SpotBalanceManager(QObject *parent)
     : QObject{parent}
 {}
 
+void SpotBalanceManager::setPriceTracker(QSharedPointer<PriceTracker> priceTracker)
+{
+    m_priceTracker = priceTracker;
+    QObject::connect(m_priceTracker.get(), &PriceTracker::newPriceSet, this, &SpotBalanceManager::onNewPrice);
+    QObject::connect(m_priceTracker.get(), &PriceTracker::newPriceAdded, this, &SpotBalanceManager::onPriceAdded);
+}
+
 bool SpotBalanceManager::isInvestLimited(const Currency &baseCurrency)
 {
     const auto &assetObject = assets[baseCurrency];
@@ -51,10 +58,11 @@ double SpotBalanceManager::investLimit(const Currency &basisQuoteCurrency, const
             limitAmount = std::min(limitAmount, thisLimitAmount);
         }
     }
+    TradingPair pair {basisQuoteCurrency, m_referenceCurrency};
     if(basisQuoteCurrency == m_referenceCurrency)
         return limitAmount;
-    else if(hasPrice(basisQuoteCurrency, m_referenceCurrency))
-        return limitAmount / price(basisQuoteCurrency, m_referenceCurrency);
+    else if(m_priceTracker->hasPrice(pair))
+        return limitAmount / m_priceTracker->price(pair);
     else
         return 0;
 
@@ -100,41 +108,23 @@ double SpotBalanceManager::availableQuantity(const Currency &currency)
     return result;
 }
 
-double SpotBalanceManager::price(const Currency &baseCurrency, const Currency &quoteCurrency)
-{
-    if(!hasPrice(baseCurrency, quoteCurrency))
-        return -1;
-    const auto &assetObject = assets[baseCurrency];
-    return assetObject.price[quoteCurrency];
-}
-
-bool SpotBalanceManager::hasPrice(const Currency &baseCurrency, const Currency &quoteCurrency)
-{
-    const auto &assetObject = assets[baseCurrency];
-    return assetObject.price.contains(quoteCurrency);
-}
-
-void SpotBalanceManager::onNewPrice(TradingPair pair, double price)
+void SpotBalanceManager::onNewPrice(const TradingPair &pair, double price)
 {
     auto &assetObject = assets[pair.baseCurrency];
-    if(!assetObject.price.contains(pair.quoteCurrency))
+    if(pair.quoteCurrency == m_referenceCurrency)
     {
-        if(pair.quoteCurrency == m_referenceCurrency)
-        {
-            double currentAssetQuantity = assetObject.balance.freeQuantityReportedByExchange + assetObject.balance.blockedQuantityReportedByExchange;
-            m_totalAssetAmount += price * currentAssetQuantity;
-        }
-        assetObject.price[pair.quoteCurrency] = price;
-        emit priceAdded(pair);
+        const auto &oldPrice = m_priceTracker->price(pair);
+        double currentAssetQuantity = assetObject.balance.freeQuantityReportedByExchange + assetObject.balance.blockedQuantityReportedByExchange;
+        m_totalAssetAmount += (price - oldPrice) * currentAssetQuantity;
     }
-    else
+}
+
+void SpotBalanceManager::onPriceAdded(const TradingPair &pair)
+{
+    auto &assetObject = assets[pair.baseCurrency];
+    if(pair.quoteCurrency == m_referenceCurrency)
     {
-        if(pair.quoteCurrency == m_referenceCurrency)
-        {
-            const auto &oldPrice = assetObject.price[pair.quoteCurrency];
-            double currentAssetQuantity = assetObject.balance.freeQuantityReportedByExchange + assetObject.balance.blockedQuantityReportedByExchange;
-            m_totalAssetAmount += (price - oldPrice) * currentAssetQuantity;
-        }
-        assetObject.price[pair.quoteCurrency] = price;
+        double currentAssetQuantity = assetObject.balance.freeQuantityReportedByExchange + assetObject.balance.blockedQuantityReportedByExchange;
+        m_totalAssetAmount += m_priceTracker->price(pair) * currentAssetQuantity;
     }
 }

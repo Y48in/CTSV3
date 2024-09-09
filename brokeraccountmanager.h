@@ -17,6 +17,8 @@
 #include "TradingPair.h"
 #include "MarketEvaluation.h"
 #include "IBroker.h"
+#include "ordermanagerbase.h"
+#include "pricetracker.h"
 #include "spotbalancemanager.h"
 #include "spotmarketmanager.h"
 
@@ -38,10 +40,9 @@ public:
     void setEnvironment(const BrokerEnvironment::BrokerEnvironmentEnum &newEnvironment);
 
     void setBrokerObject(QSharedPointer<IBroker> brokerSptr);
+    void setPriceTrackers(QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > priceTrackers);
 
     SpotMarketManager *spotMarketManager();
-
-    void onNewPrice(MarketType::MarketTypeEnum market, TradingPair pair, double price);
 
     void onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation);
     void onBalanceChanged(MarketType::MarketTypeEnum market, Currency currency, double freeQuantity, double lockedQuantity);
@@ -49,7 +50,8 @@ public:
 signals:
 
 protected:
-    QWeakPointer<IBroker> broker;
+    QSharedPointer<IBroker> broker;
+    QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > m_priceTrackers;
 
 private:
     BrokerAccountCredentials m_credentials;
@@ -58,6 +60,7 @@ private:
     // --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
     SpotBalanceManager spotBalanceManager;
     SpotMarketManager m_spotMarketManager {spotBalanceManager};
+    QSharedPointer<OrderManagerBase> orderManager;
 };
 
 #endif // BROKERACCOUNTMANAGER_H

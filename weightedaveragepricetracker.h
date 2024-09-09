@@ -19,7 +19,7 @@ public:
     void onNewTrade(QSharedPointer<NewTradeReport> newTrade);
 
 signals:
-    void newPrice(double price);
+    void newPrice(QDateTime priceTime, double price);
 
 public slots:
     void setPriceUpdateIntervalMS(int intervalMS);
@@ -29,6 +29,7 @@ private slots:
     void handlePriceUpdateTimerTimeout();
 
 private:
+    // trade level logic
     QDateTime lastPriceUpdateTime;
     QTimer priceUpdateTimer {this};
     double tradedVolume {0};

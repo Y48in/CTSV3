@@ -70,7 +70,7 @@ void WeightedAveragePriceTracker::handlePriceUpdateTimerTimeout()
         priceUpdateTimer.stop();
         return;
     }
-    emit newPrice(weightedAveragePrice);
+    emit newPrice(lastPriceUpdateTime, weightedAveragePrice);
     lastPrice = weightedAveragePrice;
     weightedAveragePrice = 0;
     tradedVolume = 0;

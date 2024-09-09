@@ -6,7 +6,6 @@
 #include <QSet>
 #include <QMapIterator>
 
-#include "IBroker.h"
 #include "TradingPair.h"
 #include "MarketEvaluation.h"
 #include "spotbalancemanager.h"
@@ -17,22 +16,22 @@ class SpotMarketManager : public QObject
 public:
     explicit SpotMarketManager(SpotBalanceManager &balanceManager, QObject *parent = nullptr);
 
-    void setBroker(QSharedPointer<IBroker> newBroker);
+    void setPriceTracker(QSharedPointer<PriceTracker> priceTracker);
 
     double switchThreshold() const;
     void setSwitchThreshold(double newSwitchThreshold);
 
     void onMarketPairEvaluationSet(TradingPair pair, MarketEvaluation evaluation);
     void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
-    void onPriceAdded(TradingPair pair);
+    void onPriceAdded(const TradingPair &pair);
 
 signals:
     void createMarketBuyOrder(TradingPair pair, double quoteQuantity);
     void createMarketSellOrder(TradingPair pair, double baseQuantity);
 
 private:
+    QSharedPointer<PriceTracker> m_priceTracker;
     SpotBalanceManager &m_balanceManager;
-    QWeakPointer<IBroker> m_broker;
     Currency m_referenceCurrency {CurrencyName::USDT};
     double microBalanceRegulatorCoefficient {0.9};
     // amount of difference in profitability, normalized to the lower profitability. when the normalized difference exceeds this amount, we will pull out from the lower market and invest in the higher market (switch)

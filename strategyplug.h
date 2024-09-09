@@ -16,8 +16,6 @@ class StrategyPlug : public QObject
     Q_OBJECT
 public:
     explicit StrategyPlug(QObject *parent = nullptr);
-    // holds a strong pointer to the price module for this broker-environment-market-pair for the rest of the program to work with, as long as this is alive
-    void setPriceModule(QSharedPointer<WeightedAveragePriceTracker> newPriceModuleSptr);
     inline const QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > &sortedEvaluations() const;
 
 signals:

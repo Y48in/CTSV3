@@ -8,12 +8,14 @@
 #include "Balance.h"
 #include "BalanceLimitType.h"
 #include "TradingPair.h"
+#include "pricetracker.h"
 
 class SpotBalanceManager : public QObject
 {
     Q_OBJECT
 public:
     explicit SpotBalanceManager(QObject *parent = nullptr);
+    void setPriceTracker(QSharedPointer<PriceTracker> priceTracker);
     // return value is the permitted quote currency amount to be invested in the base currency's market
     // this class should consider all Balance fields to calculate limit
     // pending fields are calculated for both ends as invested amount
@@ -22,23 +24,21 @@ public:
     double investedQuantity(const Currency &currency);
     // Quantity that we can use to place orders with. means quantity of free currency subtracted by any pending block or pending consume amount
     double availableQuantity(const Currency &currency);
-    double price(const Currency &baseCurrency, const Currency &quoteCurrency);
-    bool hasPrice(const Currency &baseCurrency, const Currency &quoteCurrency);
 
-    void onNewPrice(TradingPair pair, double price);
+    void onNewPrice(const TradingPair &pair, double price);
+    void onPriceAdded(const TradingPair &pair);
 
 signals:
     void balanceAvailableChanged(Currency changedCurrency, double available);
-    void priceAdded(TradingPair pair);
 
 public slots:
 
 private:
+    QSharedPointer<PriceTracker> m_priceTracker;
     Currency m_referenceCurrency {CurrencyName::USDT};
     struct AssetDetails {
         Balance balance;
         QHash<BalanceLimitType::BalanceLimitTypeEnum, double> limits;
-        QHash<Currency, double> price;
     };
     // total value of all assets, represented in reference currency
     double m_totalAssetAmount {0};

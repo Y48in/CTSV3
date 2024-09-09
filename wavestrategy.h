@@ -79,12 +79,12 @@ private:
 
     // price level logic
     // int channelWidthMS {1000*60*30};
-    double exchangeFeePerTransaction {0.001};
+    double exchangeFeePerTransaction {0.002};
     // height divided to channel height ratio. NOTE: this should be less than 0.5
-    double normalizedInvestableDistanceFromEdges {0.2};
+    double normalizedInvestableDistanceFromEdges {0.002};
     double minimumNormalizedChannelHeight {2*exchangeFeePerTransaction/(1-2*normalizedInvestableDistanceFromEdges)};
-    double normalizedTriggerHeight {0.05};
-    double normalizedStopLoss {0.2};
+    double normalizedTriggerHeight {0.001};
+    double normalizedStopLoss {0.002};
     quint64 lastPriceID {0};
     inline quint64 getPriceUniqueID() {return ++lastPriceID;};
     // this is our channel's price ticks

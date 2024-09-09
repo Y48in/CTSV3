@@ -6,6 +6,7 @@
 #include <QHashIterator>
 
 #include "UserAccountCredentials.h"
+#include "pricetracker.h"
 #include "strategyrouter.h"
 #include "marketselector.h"
 #include "IBroker.h"
@@ -17,7 +18,8 @@ class UserAccount : public QObject
 public:
     explicit UserAccount(QObject *parent = nullptr);
 
-    void setBrokersSptr(QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *brokersSptr);
+    void setBrokersPtr(QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *brokersSptr);
+    void setPriceTrackersPtr(QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > > > *priceTrackersPtr);
 
     UserAccountCredentials credentials() const;
     void setCredentials(const UserAccountCredentials &newCredentials);
@@ -28,8 +30,6 @@ public:
     void addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
     QSharedPointer<BrokerAccountManager> brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
 
-    void onNewPrice(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, double price);
-
 signals:
 
 private:
@@ -38,6 +38,7 @@ private:
     MarketSelector m_marketSelector;
 
     QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > *m_brokers;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > > > *m_priceTrackers;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<BrokerAccountCredentials, QSharedPointer<BrokerAccountManager> > > > brokerAccounts;
 };
 

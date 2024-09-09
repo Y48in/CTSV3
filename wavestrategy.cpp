@@ -21,6 +21,20 @@ double WaveStrategy::priceImmediateUpdateThreshold() const
     return m_priceImmediateUpdateThreshold;
 }
 
+void WaveStrategy::setPriceUpdateIntervalMS(int intervalMS)
+{
+    priceUpdateTimer.setInterval(intervalMS);
+    priceUpdateTimer.start();
+
+}
+
+void WaveStrategy::setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice)
+{
+    if(changeRelativeToOldPrice <= 0)
+        return;
+    m_priceImmediateUpdateThreshold = changeRelativeToOldPrice;
+}
+
 void WaveStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
 {
     // get the weighted average of price over a specified time period. emit the new price via fixed interval timer.
