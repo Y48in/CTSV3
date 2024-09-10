@@ -135,6 +135,7 @@ void Manager::addUserAccount(UserAccountCredentials credentials)
     QSharedPointer<UserAccount> userAccount {new UserAccount};
     userAccount->setCredentials(credentials);
     userAccount->setBrokersPtr(&brokers);
+    userAccount->setPriceTrackersPtr(&priceTrackers);
     m_userAccounts.insert(credentials, userAccount);
     QObject::connect(userAccount.get(), &UserAccount::brokerAccountAdded, this, [=, this](BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials brokerAccountCredentials) {
         brokerAccountToUserAccountHash[broker][environment].insert(brokerAccountCredentials, credentials);
@@ -205,6 +206,14 @@ void Manager::initializeBrokers()
             const auto &userAccountCredentials = brokerAccountToUserAccountHash[brokerType][environment][credentials];
             auto &userAccount = m_userAccounts[userAccountCredentials];
             auto brokerAccount = userAccount->brokerAccount(brokerType, environment, credentials);
+            // qDebug() << "spotBalanceChanged";
+            // qDebug() << "brokerType: " << brokerType;
+            // qDebug() << "environment: " << environment;
+            // qDebug() << "credentials: " << credentials.toShortString();
+            // qDebug() << "currency: " << currency.nameString;
+            // qDebug() << "balance.free: " << balance.free;
+            // qDebug() << "balance.blocked: " << balance.blocked;
+            // return;
             brokerAccount->onSpotBalanceChanged(currency, balance);
         });
         QObject::connect(broker, &IBroker::spotBalancesFetched, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QHash<Currency, SpotCurrencyBalanceStatus> balances) {

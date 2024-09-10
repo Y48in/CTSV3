@@ -135,9 +135,12 @@ void SpotBalanceManager::onBalanceChanged(Currency currency, SpotCurrencyBalance
 {
     auto &targetAsset = assets[currency];
     auto &targetBalance = targetAsset.balance;
-    const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
-    m_totalAssetAmount += priceToRef * (newBalance.free - targetBalance.freeQuantityReportedByExchange);
-    m_totalAssetAmount += priceToRef * (newBalance.blocked - targetBalance.blockedQuantityReportedByExchange);
+    if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
+    {
+        const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
+        m_totalAssetAmount += priceToRef * (newBalance.free - targetBalance.freeQuantityReportedByExchange);
+        m_totalAssetAmount += priceToRef * (newBalance.blocked - targetBalance.blockedQuantityReportedByExchange);
+    }
     targetBalance.freeQuantityReportedByExchange = newBalance.free;
     targetBalance.blockedQuantityReportedByExchange = newBalance.blocked;
     emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
@@ -155,9 +158,17 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
     for(const auto &currency : std::as_const(deletedCurrencies))
     {
         auto &targetBalance = assets[currency].balance;
-        const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
-        m_totalAssetAmount -= priceToRef * targetBalance.freeQuantityReportedByExchange;
-        m_totalAssetAmount -= priceToRef * targetBalance.blockedQuantityReportedByExchange;
+        if(currency == m_referenceCurrency)
+        {
+            m_totalAssetAmount -= targetBalance.freeQuantityReportedByExchange;
+            m_totalAssetAmount -= targetBalance.blockedQuantityReportedByExchange;
+        }
+        else if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
+        {
+            const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
+            m_totalAssetAmount -= priceToRef * targetBalance.freeQuantityReportedByExchange;
+            m_totalAssetAmount -= priceToRef * targetBalance.blockedQuantityReportedByExchange;
+        }
         targetBalance.freeQuantityReportedByExchange = 0;
         targetBalance.blockedQuantityReportedByExchange = 0;
         emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
@@ -167,9 +178,20 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
         const auto &currency = i.key();
         const auto &balance = i.value();
         auto &targetBalance = assets[currency].balance;
-        const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
-        m_totalAssetAmount += priceToRef * (balance.free - targetBalance.freeQuantityReportedByExchange);
-        m_totalAssetAmount += priceToRef * (balance.blocked - targetBalance.blockedQuantityReportedByExchange);
+        if(currency == m_referenceCurrency)
+        {
+            m_totalAssetAmount += balance.free - targetBalance.freeQuantityReportedByExchange;
+            m_totalAssetAmount += balance.blocked - targetBalance.blockedQuantityReportedByExchange;
+        }
+        else if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
+        {
+            const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
+            // qDebug() << "currency: " << currency.nameString;
+            // qDebug() << "balance.free: " << QStringLiteral("%1").arg(balance.free, 0, 'f', 15);
+            // qDebug() << "priceToRef: " << priceToRef;
+            m_totalAssetAmount += priceToRef * (balance.free - targetBalance.freeQuantityReportedByExchange);
+            m_totalAssetAmount += priceToRef * (balance.blocked - targetBalance.blockedQuantityReportedByExchange);
+        }
         targetBalance.freeQuantityReportedByExchange = balance.free;
         targetBalance.blockedQuantityReportedByExchange = balance.blocked;
         emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);

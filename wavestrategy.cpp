@@ -25,7 +25,6 @@ void WaveStrategy::setPriceUpdateIntervalMS(int intervalMS)
 {
     priceUpdateTimer.setInterval(intervalMS);
     priceUpdateTimer.start();
-
 }
 
 void WaveStrategy::setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice)

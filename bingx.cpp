@@ -72,8 +72,8 @@ void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment,
         }
         else
         {
-            int errorCode = errorObject.value("code").toInt();
-            QString errorDescription = errorObject.value("msg").toString();
+            int errorCode = errorObject.value("code").toVariant().toInt();
+            QString errorDescription = errorObject.value("msg").toVariant().toString();
             recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 placeSpotOrder received status %3: request failed with error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString()).arg(statusCode).arg(errorCode).arg(errorDescription));
         }
     };
@@ -149,8 +149,8 @@ void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environme
         }
         else
         {
-            int errorCode = errorObject.value("code").toInt();
-            QString errorDescription = errorObject.value("msg").toString();
+            int errorCode = errorObject.value("code").toVariant().toInt();
+            QString errorDescription = errorObject.value("msg").toVariant().toString();
             recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 openPrivateStream received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
         }
     };
@@ -175,8 +175,8 @@ void BingX::extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnu
         }
         else
         {
-            int errorCode = errorObject.value("code").toInt();
-            QString errorDescription = errorObject.value("msg").toString();
+            int errorCode = errorObject.value("code").toVariant().toInt();
+            QString errorDescription = errorObject.value("msg").toVariant().toString();
             recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 extendPrivateStreamListenKey received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
         }
     };
@@ -202,21 +202,21 @@ void BingX::getPairInfos(BrokerEnvironment::BrokerEnvironmentEnum environment, M
             {
                 QJsonObject pairInfoObject = entry.toObject();
 
-                QString pairString = pairInfoObject.value("symbol").toString();
+                QString pairString = pairInfoObject.value("symbol").toVariant().toString();
                 QStringList pairStringList = pairString.split('-');
                 if(pairStringList.size() < 2)
                     continue;
                 TradingPair pair {Currency {pairStringList[0]}, Currency {pairStringList[1]}};
                 auto &targetPairInfo = pairInfos[pair];
                 targetPairInfo.symbol = pairString;
-                targetPairInfo.priceStep = pairInfoObject.value("tickSize").toDouble();
-                targetPairInfo.baseQuantityStep = pairInfoObject.value("stepSize").toDouble();
-                targetPairInfo.minNotional = pairInfoObject.value("minNotional").toDouble();
-                targetPairInfo.maxNotional = pairInfoObject.value("maxNotional").toDouble();
+                targetPairInfo.priceStep = pairInfoObject.value("tickSize").toVariant().toDouble();
+                targetPairInfo.baseQuantityStep = pairInfoObject.value("stepSize").toVariant().toDouble();
+                targetPairInfo.minNotional = pairInfoObject.value("minNotional").toVariant().toDouble();
+                targetPairInfo.maxNotional = pairInfoObject.value("maxNotional").toVariant().toDouble();
 
-                bool isOnline = pairInfoObject.value("status").toInt() == 1;
-                bool apiStateBuy = pairInfoObject.value("apiStateBuy").toBool();
-                bool apiStateSell = pairInfoObject.value("apiStateSell").toBool();
+                bool isOnline = pairInfoObject.value("status").toVariant().toInt() == 1;
+                bool apiStateBuy = pairInfoObject.value("apiStateBuy").toVariant().toBool();
+                bool apiStateSell = pairInfoObject.value("apiStateSell").toVariant().toBool();
                 if(!isOnline || !apiStateBuy || !apiStateSell)
                     continue;
                 tradeablePairs.insert(pair);
@@ -225,8 +225,8 @@ void BingX::getPairInfos(BrokerEnvironment::BrokerEnvironmentEnum environment, M
         }
         else
         {
-            int errorCode = errorObject.value("code").toInt();
-            QString errorDescription = errorObject.value("msg").toString();
+            int errorCode = errorObject.value("code").toVariant().toInt();
+            QString errorDescription = errorObject.value("msg").toVariant().toString();
             recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 receive pair infos received status %3: request failed with error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
         }
     };
@@ -364,17 +364,17 @@ void BingX::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environmen
             {
                 QJsonObject balanceObject = entry.toObject();
                 SpotCurrencyBalanceStatus balance;
-                Currency currency {balanceObject.value("asset").toString()};
-                balance.free = balanceObject.value("free").toDouble();
-                balance.blocked = balanceObject.value("locked").toDouble();
+                Currency currency {balanceObject.value("asset").toVariant().toString()};
+                balance.free = balanceObject.value("free").toVariant().toDouble();
+                balance.blocked = balanceObject.value("locked").toVariant().toDouble();
                 balances.insert(currency, balance);
             }
             emit spotBalancesFetched(environment, credentials, balances);
         }
         else
         {
-            int errorCode = errorObject.value("code").toInt();
-            QString errorDescription = errorObject.value("msg").toString();
+            int errorCode = errorObject.value("code").toVariant().toInt();
+            QString errorDescription = errorObject.value("msg").toVariant().toString();
             recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 fetchAllBalances received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
         }
     };
@@ -395,36 +395,36 @@ void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<Br
     if(!dataTypeJsonValue.isUndefined())
     {
         // it means the data is order update data
-        if(dataTypeJsonValue.toString() == "spot.executionReport")
+        if(dataTypeJsonValue.toVariant().toString() == "spot.executionReport")
         {
             QJsonObject dataObject = jsonObject.value("data").toObject();
             BingXSpotOrderUpdateReport report;
-            QString tradingPairString = dataObject.value("s").toString();
+            QString tradingPairString = dataObject.value("s").toVariant().toString();
             QStringList tradingPairStringSplit = tradingPairString.split('-');
             if(tradingPairStringSplit.size() < 2)
                 return;
-            report.eventType = dataObject.value("e").toString();
+            report.eventType = dataObject.value("e").toVariant().toString();
             report.tradingPair = TradingPair {Currency {tradingPairStringSplit[0]}, Currency {tradingPairStringSplit[1]}};
-            report.orderSide = dataObject.value("S").toString() == "BUY" ? OrderSide::Buy : OrderSide::Sell;
-            QString orderTypeString = dataObject.value("o").toString();
+            report.orderSide = dataObject.value("S").toVariant().toString() == "BUY" ? OrderSide::Buy : OrderSide::Sell;
+            QString orderTypeString = dataObject.value("o").toVariant().toString();
             report.orderType = orderTypeString == "MARKET" ? BingXSpotOrderType::Market : orderTypeString == "LIMITED" ? BingXSpotOrderType::Limit : orderTypeString == "TAKE_STOP_Limit" ? BingXSpotOrderType::Take_Stop_Limit : orderTypeString == "TAKE_STOP_MARKET" ? BingXSpotOrderType::Take_Stop_Market : orderTypeString == "TRIGGER_Limit" ? BingXSpotOrderType::Trigger_Limit : BingXSpotOrderType::Trigger_Market;
-            report.originalOrderBaseQuantity = dataObject.value("q").toDouble();
-            report.originalOrderBasePrice = dataObject.value("p").toDouble();
-            report.transactionType = dataObject.value("x").toString();
-            QString orderStatusString = dataObject.value("X").toString();
+            report.originalOrderBaseQuantity = dataObject.value("q").toVariant().toDouble();
+            report.originalOrderBasePrice = dataObject.value("p").toVariant().toDouble();
+            report.transactionType = dataObject.value("x").toVariant().toString();
+            QString orderStatusString = dataObject.value("X").toVariant().toString();
             report.orderStatus = orderStatusString == "NEW" ? BingXSpotOrderStatus::NEW : orderStatusString == "PENDING" ? BingXSpotOrderStatus::PENDING : orderStatusString == "PARTIALLY_FILLED" ? BingXSpotOrderStatus::PARTIALLY_FILLED : orderStatusString == "FILLED" ? BingXSpotOrderStatus::FILLED : orderStatusString == "CANCELED" ? BingXSpotOrderStatus::CANCELED : BingXSpotOrderStatus::FAILED;
-            report.orderID = dataObject.value("i").toString();
-            report.lastTransactionBaseQuantity = dataObject.value("l").toDouble();
-            report.accumulatedBaseQuantity = dataObject.value("z").toDouble();
-            report.lastTransactionBasePrice = dataObject.value("L").toDouble();
-            report.feeQuantity = dataObject.value("n").toDouble();
-            report.currencyUsedForFee = Currency {dataObject.value("N").toString()};
-            report.transactionTime = QDateTime::fromMSecsSinceEpoch(dataObject.value("T").toInteger());
-            report.transactionID = dataObject.value("t").toString();
-            report.orderCreationTime = QDateTime::fromMSecsSinceEpoch(dataObject.value("O").toInteger());
-            report.accumulatedTransactionQuoteQuantity = dataObject.value("Z").toDouble();
-            report.lastTransactionQuoteQuantity = dataObject.value("Y").toDouble();
-            report.originalQuoteQuantity = dataObject.value("Q").toDouble();
+            report.orderID = dataObject.value("i").toVariant().toString();
+            report.lastTransactionBaseQuantity = dataObject.value("l").toVariant().toDouble();
+            report.accumulatedBaseQuantity = dataObject.value("z").toVariant().toDouble();
+            report.lastTransactionBasePrice = dataObject.value("L").toVariant().toDouble();
+            report.feeQuantity = dataObject.value("n").toVariant().toDouble();
+            report.currencyUsedForFee = Currency {dataObject.value("N").toVariant().toString()};
+            report.transactionTime = QDateTime::fromMSecsSinceEpoch(dataObject.value("T").toVariant().toLongLong());
+            report.transactionID = dataObject.value("t").toVariant().toString();
+            report.orderCreationTime = QDateTime::fromMSecsSinceEpoch(dataObject.value("O").toVariant().toLongLong());
+            report.accumulatedTransactionQuoteQuantity = dataObject.value("Z").toVariant().toDouble();
+            report.lastTransactionQuoteQuantity = dataObject.value("Y").toVariant().toDouble();
+            report.originalQuoteQuantity = dataObject.value("Q").toVariant().toDouble();
             emit spotOrderUpdateReport(account->environment, account->credentials, report);
             return;
         }
@@ -434,7 +434,7 @@ void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<Br
     if(!eventTypeJsonValue.isUndefined())
     {
         // it means the data is account balance update data
-        if(eventTypeJsonValue.toString() == "ACCOUNT_UPDATE")
+        if(eventTypeJsonValue.toVariant().toString() == "ACCOUNT_UPDATE")
         {
             QJsonValue assetsJsonValue = jsonObject.value("a");
             QJsonObject assetsJsonObject = assetsJsonValue.toObject();
@@ -442,9 +442,9 @@ void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<Br
             for(auto entry : changedAssetBalanceArray)
             {
                 QJsonObject assetChangeDeteils = entry.toObject();
-                Currency currency {assetChangeDeteils.value("a").toString()};
-                double freeQuantity = assetChangeDeteils.value("cw").toDouble();
-                double lockedQuantity = assetChangeDeteils.value("lk").toDouble();
+                Currency currency {assetChangeDeteils.value("a").toVariant().toString()};
+                double freeQuantity = assetChangeDeteils.value("cw").toVariant().toDouble();
+                double lockedQuantity = assetChangeDeteils.value("lk").toVariant().toDouble();
                 emit spotBalanceChanged(account->environment, account->credentials, currency, SpotCurrencyBalanceStatus {freeQuantity, lockedQuantity});
             }
             return;
@@ -467,7 +467,7 @@ void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<Br
     if(!idJsonValue.isUndefined())
     {
         // it means the data is ack/nack data related to a request
-        QString id = idJsonValue.toString();
+        QString id = idJsonValue.toVariant().toString();
         endpoint.webSocketRequestManager.handleJsonResponse(id, jsonDoc);
         return;
     }
@@ -551,14 +551,14 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
                     params["dataType"] = "spot.executionReport";
                     auto responseHandler = [=, this](const QJsonDocument &response) {
                         QJsonObject responseObject = response.object();
-                        int code = responseObject.value("code").toInt();
+                        int code = responseObject.value("code").toVariant().toInt();
                         if(code == 0)
                         {
                             recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscription to order updates successful").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                         }
                         else
                         {
-                            QString errorDescription = responseObject.value("msg").toString();
+                            QString errorDescription = responseObject.value("msg").toVariant().toString();
                             recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 subscription to order updates failed: Error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot)).arg(code).arg(errorDescription));
                         }
                     };
@@ -570,14 +570,14 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
                     params["dataType"] = "ACCOUNT_UPDATE";
                     auto responseHandler = [=, this](const QJsonDocument &response) {
                         QJsonObject responseObject = response.object();
-                        int code = responseObject.value("code").toInt();
+                        int code = responseObject.value("code").toVariant().toInt();
                         if(code == 0)
                         {
                             recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 subscription to balance changes successful").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                         }
                         else
                         {
-                            QString errorDescription = responseObject.value("msg").toString();
+                            QString errorDescription = responseObject.value("msg").toVariant().toString();
                             recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 subscription to balance changes failed: Error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot)).arg(code).arg(errorDescription));
                         }
                     };
@@ -805,7 +805,7 @@ void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<Web
     if(!dataTypeJsonValue.isUndefined())
     {
         // it is a type of stream data
-        QStringList dataTypeParts = dataTypeJsonValue.toString().split('@');
+        QStringList dataTypeParts = dataTypeJsonValue.toVariant().toString().split('@');
         if(dataTypeParts.size() < 2)
             return;
         const auto &afterAtSign = dataTypeParts[1];
@@ -820,10 +820,10 @@ void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<Web
             const auto &quoteCurrencyString = pairStringParts[1];
             QJsonObject dataJsonObject = jsonObject.value("data").toObject();
             QSharedPointer<NewTradeReport> report {new NewTradeReport};
-            report->time = QDateTime::fromMSecsSinceEpoch(dataJsonObject.value("T").toInteger());
-            report->price = dataJsonObject.value("p").toDouble();
-            report->volume = dataJsonObject.value("q").toDouble();
-            report->takerSide = dataJsonObject.value("m").toBool() ? OrderSide::Sell : OrderSide::Buy;
+            report->time = QDateTime::fromMSecsSinceEpoch(dataJsonObject.value("T").toVariant().toLongLong());
+            report->price = dataJsonObject.value("p").toVariant().toDouble();
+            report->volume = dataJsonObject.value("q").toVariant().toDouble();
+            report->takerSide = dataJsonObject.value("m").toVariant().toBool() ? OrderSide::Sell : OrderSide::Buy;
             emit newTrade(endpoint->environment, MarketType::Spot, TradingPair {Currency {baseCurrencyString}, Currency {quoteCurrencyString}}, report);
         }
 
@@ -847,13 +847,13 @@ void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<Web
                 return;
             candleID.timeFrame = timeFrameStringToEnumHash[timeFrameString];
             QJsonObject candleDataJsonObject = dataJsonObject.value("K").toObject();
-            report->candleOpenTime = QDateTime::fromMSecsSinceEpoch(candleDataJsonObject.value("t").toInteger());
-            report->openPrice = candleDataJsonObject.value("o").toDouble();
-            report->closePrice = candleDataJsonObject.value("c").toDouble();
-            report->highestPrice = candleDataJsonObject.value("h").toDouble();
-            report->lowestPrice = candleDataJsonObject.value("l").toDouble();
-            report->baseVolume = candleDataJsonObject.value("v").toDouble();
-            report->quoteVolume = candleDataJsonObject.value("q").toDouble();
+            report->candleOpenTime = QDateTime::fromMSecsSinceEpoch(candleDataJsonObject.value("t").toVariant().toLongLong());
+            report->openPrice = candleDataJsonObject.value("o").toVariant().toDouble();
+            report->closePrice = candleDataJsonObject.value("c").toVariant().toDouble();
+            report->highestPrice = candleDataJsonObject.value("h").toVariant().toDouble();
+            report->lowestPrice = candleDataJsonObject.value("l").toVariant().toDouble();
+            report->baseVolume = candleDataJsonObject.value("v").toVariant().toDouble();
+            report->quoteVolume = candleDataJsonObject.value("q").toVariant().toDouble();
             emit newCandle(endpoint->environment, MarketType::Spot, candleID, report);
         }
     }
@@ -861,7 +861,7 @@ void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<Web
     if(!idJsonValue.isUndefined())
     {
         // it means the data is ack/nack data related to a request
-        QString id = idJsonValue.toString();
+        QString id = idJsonValue.toVariant().toString();
         endpoint->webSocketRequestManager.handleJsonResponse(id, jsonDoc);
         return;
     }
@@ -929,7 +929,7 @@ bool BingX::attemptPublicStreamTradeSubscription(const QSharedPointer<WebSocketP
             if(!endpointSptr)
                 return;
             QJsonObject responseObject = response.object();
-            int code = responseObject.value("code").toInt();
+            int code = responseObject.value("code").toVariant().toInt();
             if(code == 0)
             {
                 recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 subscription to trades for pair %4 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()));
@@ -944,7 +944,7 @@ bool BingX::attemptPublicStreamTradeSubscription(const QSharedPointer<WebSocketP
             }
             else
             {
-                QString errorDescription = responseObject.value("msg").toString();
+                QString errorDescription = responseObject.value("msg").toVariant().toString();
                 recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 subscription to trades for pair %4 failed: Error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()).arg(code).arg(errorDescription));
             }
         };
@@ -977,7 +977,7 @@ bool BingX::attemptPublicStreamTradeUnsubscription(const QSharedPointer<WebSocke
             if(!endpointSptr)
                 return;
             QJsonObject responseObject = response.object();
-            int code = responseObject.value("code").toInt();
+            int code = responseObject.value("code").toVariant().toInt();
             if(code == 0)
             {
                 recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from trades for pair %4 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()));
@@ -992,7 +992,7 @@ bool BingX::attemptPublicStreamTradeUnsubscription(const QSharedPointer<WebSocke
             }
             else
             {
-                QString errorDescription = responseObject.value("msg").toString();
+                QString errorDescription = responseObject.value("msg").toVariant().toString();
                 recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from trades for pair %4 failed: Error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), pair.toString()).arg(code).arg(errorDescription));
             }
         };
@@ -1025,7 +1025,7 @@ bool BingX::attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocket
             if(!endpointSptr)
                 return;
             QJsonObject responseObject = response.object();
-            int code = responseObject.value("code").toInt();
+            int code = responseObject.value("code").toVariant().toInt();
             if(code == 0)
             {
                 recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
@@ -1040,7 +1040,7 @@ bool BingX::attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocket
             }
             else
             {
-                QString errorDescription = responseObject.value("msg").toString();
+                QString errorDescription = responseObject.value("msg").toVariant().toString();
                 recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 failed: Error code %6: %7").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)).arg(code).arg(errorDescription));
             }
         };
@@ -1073,7 +1073,7 @@ bool BingX::attemptPublicStreamCandleUnsubscription(const QSharedPointer<WebSock
             if(!endpointSptr)
                 return;
             QJsonObject responseObject = response.object();
-            int code = responseObject.value("code").toInt();
+            int code = responseObject.value("code").toVariant().toInt();
             if(code == 0)
             {
                 recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
@@ -1088,7 +1088,7 @@ bool BingX::attemptPublicStreamCandleUnsubscription(const QSharedPointer<WebSock
             }
             else
             {
-                QString errorDescription = responseObject.value("msg").toString();
+                QString errorDescription = responseObject.value("msg").toVariant().toString();
                 recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from candles for pair %4 timeframe %5 failed: Error code %6: %7").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)).arg(code).arg(errorDescription));
             }
         };
