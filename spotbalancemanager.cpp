@@ -127,4 +127,51 @@ void SpotBalanceManager::onPriceAdded(const TradingPair &pair)
         double currentAssetQuantity = assetObject.balance.freeQuantityReportedByExchange + assetObject.balance.blockedQuantityReportedByExchange;
         m_totalAssetAmount += m_priceTracker->price(pair) * currentAssetQuantity;
     }
+    // TODO: do this via a global limit amount for currencies with unspecified limits, alongside a boolean to not limit this currency market using the global limit
+    assetObject.limits[BalanceLimitType::FractionOfTotalAssets] = 0.1;
+}
+
+void SpotBalanceManager::onBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance)
+{
+    auto &targetAsset = assets[currency];
+    auto &targetBalance = targetAsset.balance;
+    const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
+    m_totalAssetAmount += priceToRef * (newBalance.free - targetBalance.freeQuantityReportedByExchange);
+    m_totalAssetAmount += priceToRef * (newBalance.blocked - targetBalance.blockedQuantityReportedByExchange);
+    targetBalance.freeQuantityReportedByExchange = newBalance.free;
+    targetBalance.blockedQuantityReportedByExchange = newBalance.blocked;
+    emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
+}
+
+void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances)
+{
+    QSet<Currency> deletedCurrencies;
+    for(auto i = assets.cbegin(), end = assets.cend(); i != end; ++i)
+    {
+        const auto &currency = i.key();
+        if(!balances.contains(currency))
+            deletedCurrencies.insert(currency);
+    }
+    for(const auto &currency : std::as_const(deletedCurrencies))
+    {
+        auto &targetBalance = assets[currency].balance;
+        const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
+        m_totalAssetAmount -= priceToRef * targetBalance.freeQuantityReportedByExchange;
+        m_totalAssetAmount -= priceToRef * targetBalance.blockedQuantityReportedByExchange;
+        targetBalance.freeQuantityReportedByExchange = 0;
+        targetBalance.blockedQuantityReportedByExchange = 0;
+        emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
+    }
+    for(auto i = balances.cbegin(), end = balances.cend(); i != end; ++i)
+    {
+        const auto &currency = i.key();
+        const auto &balance = i.value();
+        auto &targetBalance = assets[currency].balance;
+        const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
+        m_totalAssetAmount += priceToRef * (balance.free - targetBalance.freeQuantityReportedByExchange);
+        m_totalAssetAmount += priceToRef * (balance.blocked - targetBalance.blockedQuantityReportedByExchange);
+        targetBalance.freeQuantityReportedByExchange = balance.free;
+        targetBalance.blockedQuantityReportedByExchange = balance.blocked;
+        emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
+    }
 }

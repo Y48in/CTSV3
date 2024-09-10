@@ -358,16 +358,16 @@ void BingX::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environmen
         if(statusCode == 200)
         {
             recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 received assets successfully").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
-            QList<CurrencyBalanceStatus> balances;
+            QHash<Currency, SpotCurrencyBalanceStatus> balances;
             QJsonArray balancesArray = response.object().value("data").toObject().value("balances").toArray();
             for(const auto &entry : std::as_const(balancesArray))
             {
                 QJsonObject balanceObject = entry.toObject();
-                CurrencyBalanceStatus balance;
-                balance.currency = Currency {balanceObject.value("asset").toString()};
+                SpotCurrencyBalanceStatus balance;
+                Currency currency {balanceObject.value("asset").toString()};
                 balance.free = balanceObject.value("free").toDouble();
                 balance.blocked = balanceObject.value("locked").toDouble();
-                balances.append(balance);
+                balances.insert(currency, balance);
             }
             emit spotBalancesFetched(environment, credentials, balances);
         }
@@ -445,7 +445,7 @@ void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<Br
                 Currency currency {assetChangeDeteils.value("a").toString()};
                 double freeQuantity = assetChangeDeteils.value("cw").toDouble();
                 double lockedQuantity = assetChangeDeteils.value("lk").toDouble();
-                emit spotBalanceChanged(account->environment, account->credentials, CurrencyBalanceStatus {currency, freeQuantity, lockedQuantity});
+                emit spotBalanceChanged(account->environment, account->credentials, currency, SpotCurrencyBalanceStatus {freeQuantity, lockedQuantity});
             }
             return;
         }
@@ -540,6 +540,8 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
                 recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 connected").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), brokerAccountSptr->privateSpotWebSocket.url.toDisplayString()));
                 brokerAccountSptr->privateSpotWebSocket.extendListenKeyTimer.start();
                 brokerAccountSptr->privateSpotWebSocket.reconnectTimer.stop();
+                // fetch all balances upon connection/reconnection
+                fetchAllBalances(environment, credentials, MarketType::Spot);
                 // subscribe to all private streams
                 QHash<QString, QString> params;
                 params["reqType"] = "sub";

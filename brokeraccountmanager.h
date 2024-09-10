@@ -45,7 +45,8 @@ public:
     SpotMarketManager *spotMarketManager();
 
     void onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation);
-    void onBalanceChanged(MarketType::MarketTypeEnum market, Currency currency, double freeQuantity, double lockedQuantity);
+    void onSpotBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance);
+    void onSpotBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances);
 
 signals:
 

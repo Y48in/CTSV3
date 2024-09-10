@@ -29,8 +29,8 @@ public:
 
 signals:
     void tradeablePairsUpdated(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QSet<TradingPair> newTradeablePairs);
-    void spotBalanceChanged(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, CurrencyBalanceStatus balance);
-    void spotBalancesFetched(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QList<CurrencyBalanceStatus> balances);
+    void spotBalanceChanged(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, SpotCurrencyBalanceStatus balance);
+    void spotBalancesFetched(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QHash<Currency, SpotCurrencyBalanceStatus> balances);
     void newCandle(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QSharedPointer<CandleData> newCandleDataReport);
     void newTrade(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<NewTradeReport> newTradeReport);
 

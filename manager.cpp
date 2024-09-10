@@ -14,6 +14,13 @@ QHash<UserAccountCredentials, QSharedPointer<UserAccount> > &Manager::userAccoun
     return m_userAccounts;
 }
 
+QSharedPointer<UserAccount> Manager::userAccount(UserAccountCredentials credentials)
+{
+    if(!m_userAccounts.contains(credentials))
+        return QSharedPointer<UserAccount>();
+    return m_userAccounts[credentials];
+}
+
 void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
 {
     if(!brokers.contains(broker))
@@ -129,22 +136,9 @@ void Manager::addUserAccount(UserAccountCredentials credentials)
     userAccount->setCredentials(credentials);
     userAccount->setBrokersPtr(&brokers);
     m_userAccounts.insert(credentials, userAccount);
-}
-
-void Manager::addUserAccount(QSharedPointer<UserAccount> userAccount)
-{
-    auto credentials = userAccount->credentials();
-    if(m_userAccounts.contains(credentials))
-        return;
-    userAccount->setBrokersPtr(&brokers);
-    m_userAccounts.insert(credentials, userAccount);
-}
-
-QSharedPointer<UserAccount> Manager::userAccount(UserAccountCredentials credentials)
-{
-    if(!m_userAccounts.contains(credentials))
-        return QSharedPointer<UserAccount>();
-    return m_userAccounts[credentials];
+    QObject::connect(userAccount.get(), &UserAccount::brokerAccountAdded, this, [=, this](BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials brokerAccountCredentials) {
+        brokerAccountToUserAccountHash[broker][environment].insert(brokerAccountCredentials, credentials);
+    });
 }
 
 void Manager::addUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
@@ -205,8 +199,21 @@ void Manager::initializeBrokers()
                 tradeModuleRawPtr->onNewTrade(newTradeReport);
             }
         });
-        QObject::connect(broker, &IBroker::spotBalanceChanged, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, CurrencyBalanceStatus balance) {
-            // should also save user account data inside brokers
+        QObject::connect(broker, &IBroker::spotBalanceChanged, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, SpotCurrencyBalanceStatus balance) {
+            if(!brokerAccountToUserAccountHash[brokerType][environment].contains(credentials))
+                return;
+            const auto &userAccountCredentials = brokerAccountToUserAccountHash[brokerType][environment][credentials];
+            auto &userAccount = m_userAccounts[userAccountCredentials];
+            auto brokerAccount = userAccount->brokerAccount(brokerType, environment, credentials);
+            brokerAccount->onSpotBalanceChanged(currency, balance);
+        });
+        QObject::connect(broker, &IBroker::spotBalancesFetched, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QHash<Currency, SpotCurrencyBalanceStatus> balances) {
+            if(!brokerAccountToUserAccountHash[brokerType][environment].contains(credentials))
+                return;
+            const auto &userAccountCredentials = brokerAccountToUserAccountHash[brokerType][environment][credentials];
+            auto &userAccount = m_userAccounts[userAccountCredentials];
+            auto brokerAccount = userAccount->brokerAccount(brokerType, environment, credentials);
+            brokerAccount->onSpotBalancesFetched(balances);
         });
     };
     bingX.reset(new BingX);

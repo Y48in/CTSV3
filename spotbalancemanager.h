@@ -7,6 +7,7 @@
 #include "Currency.h"
 #include "Balance.h"
 #include "BalanceLimitType.h"
+#include "CurrencyBalanceStatus.h"
 #include "TradingPair.h"
 #include "pricetracker.h"
 
@@ -27,6 +28,9 @@ public:
 
     void onNewPrice(const TradingPair &pair, double price);
     void onPriceAdded(const TradingPair &pair);
+
+    void onBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance);
+    void onBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances);
 
 signals:
     void balanceAvailableChanged(Currency changedCurrency, double available);

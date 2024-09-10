@@ -31,6 +31,7 @@ public:
     QSharedPointer<BrokerAccountManager> brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
 
 signals:
+    void brokerAccountAdded(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
 
 private:
     UserAccountCredentials m_credentials;

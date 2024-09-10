@@ -70,8 +70,8 @@ void UserAccount::addBrokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvi
     auto brokerSptr = (*m_brokers)[broker];
     brokerAccount->setBrokerObject(brokerSptr);
     brokerAccounts[broker][environment].insert(credentials, brokerAccount);
-    brokerSptr->fetchAllBalances(environment, credentials, MarketType::Spot);
     brokerSptr->openPrivateStream(environment, credentials, MarketType::Spot);
+    emit brokerAccountAdded(broker, environment, credentials);
 }
 
 QSharedPointer<BrokerAccountManager> UserAccount::brokerAccount(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials)

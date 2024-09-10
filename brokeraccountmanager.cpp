@@ -101,3 +101,13 @@ void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum 
         break;
     }
 }
+
+void BrokerAccountManager::onSpotBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance)
+{
+    spotBalanceManager.onBalanceChanged(currency, newBalance);
+}
+
+void BrokerAccountManager::onSpotBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances)
+{
+    spotBalanceManager.onBalancesFetched(balances);
+}
