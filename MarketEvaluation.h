@@ -6,7 +6,7 @@
 
 struct MarketEvaluation
 {
-    int priority {1};
+    quint32 priority {1};
     MarketStatus::MarketStatusEnum marketStatus;
     ReliableDouble profitabilityIndex;
     bool investOpportunityOpen;

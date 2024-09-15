@@ -73,14 +73,14 @@ SpotMarketManager *BrokerAccountManager::spotMarketManager()
 
 void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)
 {
-    qDebug() << "new evaluation: ";
-    qDebug() << "market: " << market;
-    qDebug() << "pair: " << pair.toString();
-    qDebug() << "priority: " << evaluation.priority;
-    qDebug() << "marketStatus: " << evaluation.marketStatus;
-    qDebug() << "investOpportunityOpen: " << evaluation.investOpportunityOpen;
-    qDebug() << "profitabilityIndex: " << evaluation.profitabilityIndex;
-    return;
+    // qDebug() << "new evaluation: ";
+    // qDebug() << "market: " << market;
+    // qDebug() << "pair: " << pair.toString();
+    // qDebug() << "priority: " << evaluation.priority;
+    // qDebug() << "marketStatus: " << evaluation.marketStatus;
+    // qDebug() << "investOpportunityOpen: " << evaluation.investOpportunityOpen;
+    // qDebug() << "profitabilityIndex: " << evaluation.profitabilityIndex;
+    // return;
     if(pair.baseCurrency == pair.quoteCurrency)
         return;
     // for investment limits, put limits in place based on number of steps existing inside current profitability index. this is also

@@ -23,22 +23,16 @@ public:
         , m_registerTime(registerTime)
         , m_price{price}
         , m_id{id}
-    {
-        // expireTimer.setInterval(expireIntervalMS);
-        // QObject::connect(&expireTimer, &QTimer::timeout, this, &PriceTick::expired);
-        // expireTimer.start();
-    };
+    {};
     QDateTime registerTime() const {return m_registerTime;}
     double elapsedHour(QDateTime laterTime) const {return m_registerTime.msecsTo(laterTime)/static_cast<double>(1000*60*60);}
     ReliableDouble price() const {return m_price;}
     quint64 id() const {return m_id;}
 
 signals:
-    void expired();
 
 private:
     QDateTime m_registerTime;
-    // QTimer expireTimer {this};
     ReliableDouble m_price;
     quint64 m_id;
 };
@@ -58,14 +52,15 @@ public:
     void onNewPrice(QDateTime priceTime, double price);
 
 signals:
-    void newPrice(double price);
+    void newPrice(QDateTime priceTime, double price);
 
 public slots:
     void setPriceUpdateIntervalMS(int intervalMS);
     void setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice);
 
 private slots:
-    void handlePriceUpdateTimerTimeout();
+    void handlePriceUpdateTimerTimeout(QDateTime updateTime);
+    void handleSDeleteExpiredTicksTimerTimeout(QDateTime updateTime);
 
 private:
     // trade level logic
@@ -78,7 +73,6 @@ private:
     double m_priceImmediateUpdateThreshold {0.05};
 
     // price level logic
-    // int channelWidthMS {1000*60*30};
     double exchangeFeePerTransaction {0.002};
     // height divided to channel height ratio. NOTE: this should be less than 0.5
     double normalizedInvestableDistanceFromEdges {0.0025};
@@ -92,9 +86,22 @@ private:
     QMap<quint64, PriceTick *> tickByIDMap;
     MarketEvaluation lastEvaluation;
     inline void updateEvaluation(MarketEvaluation evaluation);
+    inline void updateInvestableOnly(bool isInvestable);
+    inline void newPriceTick(QDateTime priceTime, double price);
     inline void removePriceTick(PriceTick *tick);
     void cutFromLastHighestPrice();
     void cutFromLastLowestPrice();
+
+    quint64 sLastPriceID {0};
+    inline quint64 sGetPriceUniqueID() {return ++sLastPriceID;};
+    inline void sNewPriceTick(QDateTime priceTime, double price);
+    inline void clearSlopeTicks();
+    QDateTime lastSDeleteExpiredTicksTime;
+    QTimer sDeleteExpiredTicksTimer {this};
+    int sTimeFrameMS {1000*60};
+    QMap<ReliableDouble, QMap<quint64, PriceTick *> > sTickByPriceMap;
+    QMap<quint64, PriceTick *> sTickByIDMap;
+    double sChangeThreshold {0.071};
 };
 
 #endif // WAVESTRATEGY_H

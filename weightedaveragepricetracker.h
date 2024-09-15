@@ -26,7 +26,7 @@ public slots:
     void setPriceImmediateUpdateThreshold(double changeRelativeToOldPrice);
 
 private slots:
-    void handlePriceUpdateTimerTimeout();
+    void handlePriceUpdateTimerTimeout(QDateTime updateTime);
 
 private:
     // trade level logic

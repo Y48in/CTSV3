@@ -4,11 +4,19 @@ WaveStrategy::WaveStrategy(QObject *parent)
     : StrategyModuleBase{parent}
 {
     priceUpdateTimer.setInterval(1000);
-    QObject::connect(&priceUpdateTimer, &QTimer::timeout, this, &WaveStrategy::handlePriceUpdateTimerTimeout);
+    QObject::connect(&priceUpdateTimer, &QTimer::timeout, this, [&]() {
+        handlePriceUpdateTimerTimeout(QDateTime::currentDateTime());
+    });
+    QObject::connect(this, &WaveStrategy::newPrice, this, &WaveStrategy::onNewPrice);
 
+    lastEvaluation.priority = 2;
     lastEvaluation.marketStatus = MarketStatus::Standstill;
     lastEvaluation.profitabilityIndex = 0;
     lastEvaluation.investOpportunityOpen = false;
+
+    sDeleteExpiredTicksTimer.setInterval(1000);
+    QObject::connect(&sDeleteExpiredTicksTimer, &QTimer::timeout, this, &WaveStrategy::handleSDeleteExpiredTicksTimerTimeout);
+    sDeleteExpiredTicksTimer.start();
 }
 
 int WaveStrategy::priceUpdateIntervalMS() const
@@ -47,16 +55,14 @@ void WaveStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     haveNewTrades = true;
     if(lastPriceUpdateTime.isNull())
         lastPriceUpdateTime = newTrade->time;
-    if(!lastPriceUpdateTime.isNull() && lastPriceUpdateTime.msecsTo(newTrade->time) >= priceUpdateTimer.interval())
+    if(lastPriceUpdateTime.msecsTo(newTrade->time) >= priceUpdateTimer.interval())
     {
-        lastPriceUpdateTime = newTrade->time;
-        handlePriceUpdateTimerTimeout();
+        handlePriceUpdateTimerTimeout(newTrade->time);
         priceUpdateTimer.start();
     }
     else if(std::abs(weightedAveragePrice-lastPrice)/lastPrice > m_priceImmediateUpdateThreshold)
     {
-        lastPriceUpdateTime = newTrade->time;
-        handlePriceUpdateTimerTimeout();
+        handlePriceUpdateTimerTimeout(newTrade->time);
         priceUpdateTimer.start();
     }
     else
@@ -66,7 +72,7 @@ void WaveStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     }
 }
 
-void WaveStrategy::handlePriceUpdateTimerTimeout()
+void WaveStrategy::handlePriceUpdateTimerTimeout(QDateTime updateTime)
 {
     // stop timer if no new trades are done
     if(!haveNewTrades)
@@ -74,11 +80,34 @@ void WaveStrategy::handlePriceUpdateTimerTimeout()
         priceUpdateTimer.stop();
         return;
     }
-    emit newPrice(weightedAveragePrice);
     lastPrice = weightedAveragePrice;
+    lastPriceUpdateTime = updateTime;
+    emit newPrice(lastPriceUpdateTime, weightedAveragePrice);
     weightedAveragePrice = 0;
     tradedVolume = 0;
     haveNewTrades = false;
+}
+
+void WaveStrategy::handleSDeleteExpiredTicksTimerTimeout(QDateTime updateTime)
+{
+    lastSDeleteExpiredTicksTime = updateTime;
+    QDateTime currentDateTime = QDateTime::currentDateTime();
+    QList<PriceTick *> ticksToRemove;
+    for(auto i = sTickByIDMap.cbegin(), end = sTickByIDMap.cend(); i != end; ++i)
+    {
+        const auto &tickID = i.key();
+        const auto &tick = i.value();
+        if(tick->registerTime().msecsTo(currentDateTime) > sTimeFrameMS)
+            ticksToRemove.append(tick);
+    }
+    for(const auto &tick : std::as_const(ticksToRemove))
+    {
+        sTickByPriceMap[tick->price()].remove(tick->id());
+        if(sTickByPriceMap[tick->price()].isEmpty())
+            sTickByPriceMap.remove(tick->price());
+        sTickByIDMap.remove(tick->id());
+        tick->deleteLater();
+    }
 }
 
 void WaveStrategy::updateEvaluation(MarketEvaluation evaluation)
@@ -87,6 +116,21 @@ void WaveStrategy::updateEvaluation(MarketEvaluation evaluation)
         return;
     lastEvaluation = evaluation;
     emit newEvaluation(evaluation);
+}
+
+void WaveStrategy::updateInvestableOnly(bool isInvestable)
+{
+    if(isInvestable == lastEvaluation.investOpportunityOpen)
+        return;
+    lastEvaluation.investOpportunityOpen = isInvestable;
+    emit newEvaluation(lastEvaluation);
+}
+
+void WaveStrategy::newPriceTick(QDateTime priceTime, double price)
+{
+    PriceTick *priceTick = new PriceTick {priceTime, price, getPriceUniqueID()};
+    tickByPriceMap[priceTick->price()].insert(priceTick->id(), priceTick);
+    tickByIDMap.insert(priceTick->id(), priceTick);
 }
 
 void WaveStrategy::removePriceTick(PriceTick *tick)
@@ -128,11 +172,64 @@ void WaveStrategy::cutFromLastLowestPrice()
     }
 }
 
+void WaveStrategy::sNewPriceTick(QDateTime priceTime, double price)
+{
+    PriceTick *priceTick = new PriceTick {priceTime, price, sGetPriceUniqueID()};
+    sTickByPriceMap[priceTick->price()].insert(priceTick->id(), priceTick);
+    sTickByIDMap.insert(priceTick->id(), priceTick);
+}
+
+void WaveStrategy::clearSlopeTicks()
+{
+    PriceTick *lastTick = sTickByIDMap.last();
+    for(auto i = sTickByIDMap.cbegin(), end = sTickByIDMap.constFind(lastTick->id()); i != end; ++i)
+    {
+        i.value()->deleteLater();
+    }
+    sTickByIDMap.clear();
+    sTickByPriceMap.clear();
+    sTickByIDMap.insert(lastTick->id(), lastTick);
+    sTickByPriceMap[lastTick->price()].insert(lastTick->id(), lastTick);
+}
+
 void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
 {
-    PriceTick *priceTick = new PriceTick {priceTime, price, getPriceUniqueID()};
-    tickByPriceMap[price].insert(priceTick->id(), priceTick);
-    tickByIDMap.insert(priceTick->id(), priceTick);
+    newPriceTick(priceTime, price);
+    sNewPriceTick(priceTime, price);
+    if(lastSDeleteExpiredTicksTime.isNull())
+        lastSDeleteExpiredTicksTime = priceTime;
+    if(lastSDeleteExpiredTicksTime.msecsTo(priceTime) >= sDeleteExpiredTicksTimer.interval())
+    {
+        handleSDeleteExpiredTicksTimerTimeout(priceTime);
+        sDeleteExpiredTicksTimer.start();
+    }
+    double sLowestTimeFramePrice = sTickByPriceMap.firstKey();
+    double sHighestTimeFramePrice = sTickByPriceMap.lastKey();
+    double sChangeRateFromLowest = (price - sLowestTimeFramePrice)/sLowestTimeFramePrice;
+    double sChangeRateFromHighest = (price - sHighestTimeFramePrice)/sHighestTimeFramePrice;
+    if(sChangeRateFromLowest >= sChangeThreshold)
+    {
+        cutFromLastLowestPrice();
+        MarketEvaluation evaluation;
+        evaluation.priority = 1;
+        evaluation.marketStatus = MarketStatus::Rising;
+        evaluation.investOpportunityOpen = true;
+        evaluation.profitabilityIndex = sChangeRateFromLowest/(sTickByIDMap.first()->elapsedHour(sTickByIDMap.last()->registerTime()));
+        updateEvaluation(evaluation);
+        clearSlopeTicks();
+    }
+    else if(sChangeRateFromHighest <= -sChangeThreshold)
+    {
+        cutFromLastHighestPrice();
+        MarketEvaluation evaluation;
+        evaluation.priority = 1;
+        evaluation.marketStatus = MarketStatus::Falling;
+        evaluation.investOpportunityOpen = true;
+        evaluation.profitabilityIndex = sChangeRateFromHighest/(sTickByIDMap.first()->elapsedHour(sTickByIDMap.last()->registerTime()));
+        updateEvaluation(evaluation);
+        clearSlopeTicks();
+    }
+
     double lowestChannelPrice = tickByPriceMap.firstKey();
     double highestChannelPrice = tickByPriceMap.lastKey();
     double channelHeight = highestChannelPrice - lowestChannelPrice;
@@ -143,15 +240,15 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
         if(price < lowestChannelPrice*(1-normalizedStopLoss))
         {
             MarketEvaluation evaluation;
-            evaluation.marketStatus = MarketStatus::Standstill;
+            evaluation.priority = 2;
+            evaluation.marketStatus = MarketStatus::Falling;
             evaluation.profitabilityIndex = 0;
-            evaluation.investOpportunityOpen = false;
+            evaluation.investOpportunityOpen = true;
             updateEvaluation(evaluation);
         }
-        else if(price > lowestChannelPrice*(1+normalizedInvestableDistanceFromEdges))
+        else if(lastEvaluation.priority == 2 && price > lowestChannelPrice*(1+normalizedInvestableDistanceFromEdges))
         {
-            lastEvaluation.investOpportunityOpen = false;
-            emit newEvaluation(lastEvaluation);
+            updateInvestableOnly(false);
         }
     }
     else if(lastEvaluation.marketStatus == MarketStatus::Falling)
@@ -159,15 +256,15 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
         if(price > highestChannelPrice*(1+normalizedStopLoss))
         {
             MarketEvaluation evaluation;
-            evaluation.marketStatus = MarketStatus::Standstill;
+            evaluation.priority = 2;
+            evaluation.marketStatus = MarketStatus::Rising;
             evaluation.profitabilityIndex = 0;
-            evaluation.investOpportunityOpen = false;
+            evaluation.investOpportunityOpen = true;
             updateEvaluation(evaluation);
         }
-        else if(price < highestChannelPrice*(1-normalizedInvestableDistanceFromEdges))
+        else if(lastEvaluation.priority == 2 && price < highestChannelPrice*(1-normalizedInvestableDistanceFromEdges))
         {
-            lastEvaluation.investOpportunityOpen = false;
-            emit newEvaluation(lastEvaluation);
+            updateInvestableOnly(false);
         }
     }
     if(normalizedChannelHeight < minimumNormalizedChannelHeight)
@@ -180,6 +277,7 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
         {
             cutFromLastHighestPrice();
             MarketEvaluation evaluation;
+            evaluation.priority = 2;
             evaluation.marketStatus = MarketStatus::Falling;
             const auto &oldestTick = tickByIDMap.first();
             evaluation.profitabilityIndex = normalizedChannelHeight/std::max(oldestTick->elapsedHour(priceTime), 1.0);
@@ -196,6 +294,7 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
         {
             cutFromLastLowestPrice();
             MarketEvaluation evaluation;
+            evaluation.priority = 2;
             evaluation.marketStatus = MarketStatus::Rising;
             const auto &oldestTick = tickByIDMap.first();
             evaluation.profitabilityIndex = normalizedChannelHeight/std::max(oldestTick->elapsedHour(priceTime), 1.0);

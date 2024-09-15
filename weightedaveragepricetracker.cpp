@@ -4,7 +4,9 @@ WeightedAveragePriceTracker::WeightedAveragePriceTracker(QObject *parent)
     : QObject{parent}
 {
     priceUpdateTimer.setInterval(1000);
-    QObject::connect(&priceUpdateTimer, &QTimer::timeout, this, &WeightedAveragePriceTracker::handlePriceUpdateTimerTimeout);
+    QObject::connect(&priceUpdateTimer, &QTimer::timeout, this, [&]() {
+        handlePriceUpdateTimerTimeout(QDateTime::currentDateTime());
+    });
 }
 
 int WeightedAveragePriceTracker::priceUpdateIntervalMS() const
@@ -30,16 +32,14 @@ void WeightedAveragePriceTracker::onNewTrade(QSharedPointer<NewTradeReport> newT
     haveNewTrades = true;
     if(lastPriceUpdateTime.isNull())
         lastPriceUpdateTime = newTrade->time;
-    if(!lastPriceUpdateTime.isNull() && lastPriceUpdateTime.msecsTo(newTrade->time) >= priceUpdateTimer.interval())
+    if(lastPriceUpdateTime.msecsTo(newTrade->time) >= priceUpdateTimer.interval())
     {
-        lastPriceUpdateTime = newTrade->time;
-        handlePriceUpdateTimerTimeout();
+        handlePriceUpdateTimerTimeout(newTrade->time);
         priceUpdateTimer.start();
     }
     else if(std::abs(weightedAveragePrice-lastPrice)/lastPrice > m_priceImmediateUpdateThreshold)
     {
-        lastPriceUpdateTime = newTrade->time;
-        handlePriceUpdateTimerTimeout();
+        handlePriceUpdateTimerTimeout(newTrade->time);
         priceUpdateTimer.start();
     }
     else
@@ -62,7 +62,7 @@ void WeightedAveragePriceTracker::setPriceImmediateUpdateThreshold(double change
     m_priceImmediateUpdateThreshold = changeRelativeToOldPrice;
 }
 
-void WeightedAveragePriceTracker::handlePriceUpdateTimerTimeout()
+void WeightedAveragePriceTracker::handlePriceUpdateTimerTimeout(QDateTime updateTime)
 {
     // stop timer if no new trades are done
     if(!haveNewTrades)
@@ -70,8 +70,9 @@ void WeightedAveragePriceTracker::handlePriceUpdateTimerTimeout()
         priceUpdateTimer.stop();
         return;
     }
-    emit newPrice(lastPriceUpdateTime, weightedAveragePrice);
     lastPrice = weightedAveragePrice;
+    lastPriceUpdateTime = updateTime;
+    emit newPrice(lastPriceUpdateTime, weightedAveragePrice);
     weightedAveragePrice = 0;
     tradedVolume = 0;
     haveNewTrades = false;

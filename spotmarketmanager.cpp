@@ -4,6 +4,7 @@ SpotMarketManager::SpotMarketManager(SpotBalanceManager &balanceManager, QObject
     : QObject{parent}
     , m_balanceManager(balanceManager)
 {
+    QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, &SpotMarketManager::onBalanceAvailableChanged);
 }
 
 void SpotMarketManager::setPriceTracker(QSharedPointer<PriceTracker> priceTracker)
@@ -30,14 +31,31 @@ void SpotMarketManager::onMarketPairEvaluationSet(TradingPair pair, MarketEvalua
     if(evaluations.contains(pair.baseCurrency))
     {
         const auto &oldEvaluation = evaluations[pair.baseCurrency];
-        allMarketsCategorizedAndSorted[oldEvaluation.marketStatus][oldEvaluation.profitabilityIndex].remove(pair.baseCurrency);
-        if(allMarketsCategorizedAndSorted[oldEvaluation.marketStatus][oldEvaluation.profitabilityIndex].isEmpty())
-            allMarketsCategorizedAndSorted[oldEvaluation.marketStatus].remove(oldEvaluation.profitabilityIndex);
+        auto removeFromHash = [&](QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > &targetHash) {
+            targetHash[oldEvaluation.priority][oldEvaluation.marketStatus][oldEvaluation.profitabilityIndex].remove(pair.baseCurrency);
+            if(targetHash[oldEvaluation.priority][oldEvaluation.marketStatus][oldEvaluation.profitabilityIndex].isEmpty())
+                targetHash[oldEvaluation.priority][oldEvaluation.marketStatus].remove(oldEvaluation.profitabilityIndex);
+        };
+        if(oldEvaluation.investOpportunityOpen)
+            removeFromHash(investableMarketsCategorizedAndSorted);
+        else
+            removeFromHash(notInvestableMarketsCategorizedAndSorted);
     }
     evaluations[pair.baseCurrency] = newEvaluation;
-    allMarketsCategorizedAndSorted[newEvaluation.marketStatus][newEvaluation.profitabilityIndex].insert(pair.baseCurrency);
-    double availableQuantity = m_balanceManager.availableQuantity(pair.baseCurrency);
-    onBalanceAvailableChanged(pair.baseCurrency, availableQuantity);
+    auto insertInHash = [&](QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > &targetHash) {
+        targetHash[newEvaluation.priority][newEvaluation.marketStatus][newEvaluation.profitabilityIndex].insert(pair.baseCurrency);
+    };
+    if(newEvaluation.investOpportunityOpen)
+        insertInHash(investableMarketsCategorizedAndSorted);
+    else
+        insertInHash(notInvestableMarketsCategorizedAndSorted);
+    double availableBaseQuantity = m_balanceManager.availableQuantity(pair.baseCurrency);
+    onBalanceAvailableChanged(pair.baseCurrency, availableBaseQuantity);
+    if(newEvaluation.marketStatus == MarketStatus::Rising && newEvaluation.investOpportunityOpen)
+    {
+        double availableReferenceQuantity = m_balanceManager.availableQuantity(m_referenceCurrency);
+        onBalanceAvailableChanged(m_referenceCurrency, availableReferenceQuantity);
+    }
 }
 
 void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, double newQuantity)
@@ -46,15 +64,21 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
         return;
     if(changedCurrency.type == CoinType::StableCoin)
     {
-        auto i = allMarketsCategorizedAndSorted[MarketStatus::Rising].cend(), begin = allMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin();
-        if(i != begin)
+        for(auto i = investableMarketsCategorizedAndSorted.cbegin(), end = investableMarketsCategorizedAndSorted.cend(); i != end; ++i)
         {
-            do {
-                --i;
-                const auto &profitabilityIndex = i.key();
-                const auto &currencies = i.value();
-                attemptInvestment(currencies, changedCurrency, newQuantity);
-            } while (i != begin);
+            const auto &priority = i.key();
+            const auto &marketsMap = i.value();
+            auto j = marketsMap[MarketStatus::Rising].cend(), jBegin = marketsMap[MarketStatus::Rising].cbegin();
+            if(j != jBegin)
+            {
+                do {
+                    --j;
+                    const auto &profitabilityIndex = j.key();
+                    const auto &currencies = j.value();
+                    if(!attemptInvestment(currencies, changedCurrency, newQuantity))
+                        return;
+                } while (j != jBegin);
+            }
         }
     }
     else
@@ -62,45 +86,58 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
         const auto &currentEvaluation = evaluations[changedCurrency];
         if(currentEvaluation.marketStatus == MarketStatus::Rising)
         {
-            auto i = allMarketsCategorizedAndSorted[MarketStatus::Rising].cend(), begin = allMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin();
-            if(i != begin)
+            for(auto i = investableMarketsCategorizedAndSorted.cbegin(), end = investableMarketsCategorizedAndSorted.cend(); i != end; ++i)
             {
-                do {
-                    --i;
-                    const auto &profitabilityIndex = i.key();
-                    if((profitabilityIndex-currentEvaluation.profitabilityIndex)/currentEvaluation.profitabilityIndex < m_switchThreshold)
-                        return;
-                    const auto &currencies = i.value();
-                    attemptInvestment(currencies, changedCurrency, newQuantity);
-                } while (i != begin);
+                const auto &priority = i.key();
+                const auto &marketsMap = i.value();
+                auto j = marketsMap[MarketStatus::Rising].cend(), jBegin = marketsMap[MarketStatus::Rising].cbegin();
+                if(j != jBegin)
+                {
+                    do {
+                        --j;
+                        const auto &profitabilityIndex = j.key();
+                        if((profitabilityIndex-currentEvaluation.profitabilityIndex)/currentEvaluation.profitabilityIndex < m_switchThreshold)
+                            return;
+                        const auto &currencies = j.value();
+                        if(!attemptInvestment(currencies, changedCurrency, newQuantity))
+                            return;
+                    } while (j != jBegin);
+                }
             }
         }
         else
         {
-            auto i = allMarketsCategorizedAndSorted[MarketStatus::Rising].cend(), begin = allMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin();
-            if(i != begin)
+            for(auto i = investableMarketsCategorizedAndSorted.cbegin(), end = investableMarketsCategorizedAndSorted.cend(); i != end; ++i)
             {
-                do {
-                    --i;
-                    const auto &profitabilityIndex = i.key();
-                    const auto &currencies = i.value();
-                    attemptInvestment(currencies, changedCurrency, newQuantity);
-                } while (i != begin);
+                const auto &priority = i.key();
+                const auto &marketsMap = i.value();
+                auto j = marketsMap[MarketStatus::Rising].cend(), jBegin = marketsMap[MarketStatus::Rising].cbegin();
+                if(j != jBegin)
+                {
+                    do {
+                        --j;
+                        const auto &profitabilityIndex = j.key();
+                        const auto &currencies = j.value();
+                        if(!attemptInvestment(currencies, changedCurrency, newQuantity))
+                            return;
+                    } while (j != jBegin);
+                }
             }
+            if(m_priceTracker->hasPrice(TradingPair {changedCurrency, m_referenceCurrency}))
+                emit createMarketSellOrder(TradingPair {changedCurrency, m_referenceCurrency}, newQuantity);
         }
     }
 }
 
 void SpotMarketManager::onPriceAdded(const TradingPair &pair)
 {
-    if(pair.quoteCurrency == m_referenceCurrency)
-    {
-        double availableBaseQuantity = m_balanceManager.availableQuantity(pair.baseCurrency);
-        onBalanceAvailableChanged(pair.baseCurrency, availableBaseQuantity);
-    }
+    double availableBaseQuantity = m_balanceManager.availableQuantity(pair.baseCurrency);
+    onBalanceAvailableChanged(pair.baseCurrency, availableBaseQuantity);
+    double availableQuoteQuantity = m_balanceManager.availableQuantity(pair.quoteCurrency);
+    onBalanceAvailableChanged(pair.quoteCurrency, availableQuoteQuantity);
 }
 
-void SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity)
+bool SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity)
 {
     auto invest = [&](const Currency &baseCurrency, double amount) -> bool {
         if(m_priceTracker->hasPrice(TradingPair {baseCurrency, quoteCurrency}))
@@ -123,19 +160,22 @@ void SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, 
             if(quoteQuantity > permittableQuoteInvest)
             {
                 if(!invest(baseCurrency, permittableQuoteInvest))
-                    return;
+                    return false;
                 quoteQuantity -= permittableQuoteInvest;
             }
             else
             {
                 invest(baseCurrency, quoteQuantity);
-                return;
+                quoteQuantity = 0;
+                return false;
             }
         }
         else
         {
             invest(baseCurrency, quoteQuantity);
-            return;
+            quoteQuantity = 0;
+            return false;
         }
     }
+    return true;
 }

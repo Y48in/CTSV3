@@ -40,9 +40,10 @@ private:
     // we only evaluate market conditions if the quote currency is a stablecoin. right now we only use USDT, but it can be anything as long as it is a stablecoin
     // Currency m_referenceCurrency {CurrencyName::USDT};
     QHash<Currency, MarketEvaluation> evaluations;
-    QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > allMarketsCategorizedAndSorted;
+    QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > investableMarketsCategorizedAndSorted;
+    QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > notInvestableMarketsCategorizedAndSorted;
 
-    inline void attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity);
+    inline bool attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity);
     // TODO: fill this
     QHash<Currency, QSet<Currency> > quoteToTradeableBases;
 };
