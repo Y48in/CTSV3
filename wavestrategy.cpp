@@ -15,8 +15,15 @@ WaveStrategy::WaveStrategy(QObject *parent)
     lastEvaluation.investOpportunityOpen = false;
 
     sDeleteExpiredTicksTimer.setInterval(1000);
-    QObject::connect(&sDeleteExpiredTicksTimer, &QTimer::timeout, this, &WaveStrategy::handleSDeleteExpiredTicksTimerTimeout);
+    QObject::connect(&sDeleteExpiredTicksTimer, &QTimer::timeout, this, [&]() {
+        handleSDeleteExpiredTicksTimerTimeout(QDateTime::currentDateTime());
+    });
     sDeleteExpiredTicksTimer.start();
+}
+
+void WaveStrategy::setBroker(QSharedPointer<IBroker> broker)
+{
+    m_broker = broker;
 }
 
 int WaveStrategy::priceUpdateIntervalMS() const
@@ -115,6 +122,7 @@ void WaveStrategy::updateEvaluation(MarketEvaluation evaluation)
     if(evaluation == lastEvaluation)
         return;
     lastEvaluation = evaluation;
+    qDebug() << "wave strategy new evaluation emitted";
     emit newEvaluation(evaluation);
 }
 
@@ -207,6 +215,12 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
     double sHighestTimeFramePrice = sTickByPriceMap.lastKey();
     double sChangeRateFromLowest = (price - sLowestTimeFramePrice)/sLowestTimeFramePrice;
     double sChangeRateFromHighest = (price - sHighestTimeFramePrice)/sHighestTimeFramePrice;
+    qDebug() << "";
+    qDebug() << "price:" << price;
+    qDebug() << "priceTime:" << priceTime.toString("hh:mm:ss.z");
+    qDebug() << "sTicks count:" << sTickByIDMap.size();
+    qDebug() << "sChangeRateFromHighest:" <<  QStringLiteral("%1").arg(sChangeRateFromHighest, 0, 'f', 4);
+    qDebug() << "sChangeRateFromLowest:" << QStringLiteral("%1").arg(sChangeRateFromLowest, 0, 'f', 4);
     if(sChangeRateFromLowest >= sChangeThreshold)
     {
         cutFromLastLowestPrice();
@@ -232,6 +246,9 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
 
     double lowestChannelPrice = tickByPriceMap.firstKey();
     double highestChannelPrice = tickByPriceMap.lastKey();
+    qDebug() << "ticks count:" << tickByIDMap.size();
+    qDebug() << "highestChannelPrice:" << highestChannelPrice;
+    qDebug() << "lowestChannelPrice:" << lowestChannelPrice;
     double channelHeight = highestChannelPrice - lowestChannelPrice;
     double channelMedian = (highestChannelPrice + lowestChannelPrice)/2;
     double normalizedChannelHeight = channelHeight/channelMedian;
@@ -267,10 +284,13 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
             updateInvestableOnly(false);
         }
     }
+    qDebug() << "normalizedChannelHeight:" << QStringLiteral("%1").arg(normalizedChannelHeight, 0, 'f', 4);
     if(normalizedChannelHeight < minimumNormalizedChannelHeight)
     {
         return;
     }
+    qDebug() << "high trigger price:" << highestChannelPrice*(1-normalizedTriggerHeight);
+    qDebug() << "low trigger price:" << lowestChannelPrice*(1+normalizedTriggerHeight);
     if(lastEvaluation.marketStatus == MarketStatus::Rising)
     {
         if(price < highestChannelPrice*(1-normalizedTriggerHeight))

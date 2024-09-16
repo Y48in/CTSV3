@@ -1,8 +1,10 @@
 #include "bingxordermanager.h"
+#include <QTimer>
 
 BingXOrderManager::BingXOrderManager(QObject *parent)
     : OrderManagerBase{parent}
-{}
+{
+}
 
 void BingXOrderManager::setBroker(QSharedPointer<IBroker> broker)
 {
@@ -21,6 +23,8 @@ void BingXOrderManager::placeMarketBuyOrder(BrokerEnvironment::BrokerEnvironment
         return;
     double pairPriceStep = brokerSptr->pairPriceStep(pair);
     quoteQuantity = std::floor(quoteQuantity/pairPriceStep)*pairPriceStep;
+    if(quoteQuantity == 0)
+        return;
     QSharedPointer<BingXSpotOrder> spotOrder {new BingXSpotOrder};
     spotOrder->pair = pair;
     spotOrder->side = OrderSide::Buy;
@@ -38,10 +42,12 @@ void BingXOrderManager::placeMarketSellOrder(BrokerEnvironment::BrokerEnvironmen
         return;
     double pairBaseQuantityStep = brokerSptr->pairBaseQuantityStep(pair);
     baseQuantity = std::floor(baseQuantity/pairBaseQuantityStep)*pairBaseQuantityStep;
+    if(baseQuantity == 0)
+        return;
     QSharedPointer<BingXSpotOrder> spotOrder {new BingXSpotOrder};
     spotOrder->pair = pair;
     spotOrder->side = OrderSide::Sell;
     spotOrder->type = BingXSpotOrderType::Market;
-    spotOrder->quoteOrderQuantity = baseQuantity;
+    spotOrder->quantity = baseQuantity;
     brokerSptr->placeSpotOrder(environment, credentials, spotOrder);
 }

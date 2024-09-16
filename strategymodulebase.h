@@ -3,6 +3,7 @@
 
 #include <QObject>
 
+#include "IBroker.h"
 #include "MarketEvaluation.h"
 
 class StrategyModuleBase : public QObject
@@ -11,6 +12,7 @@ class StrategyModuleBase : public QObject
 public:
     explicit StrategyModuleBase(QObject *parent);
     virtual ~StrategyModuleBase(){}
+    virtual void setBroker(QSharedPointer<IBroker> broker) = 0;
 
 signals:
     void newEvaluation(MarketEvaluation evaluation);

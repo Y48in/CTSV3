@@ -61,13 +61,13 @@ double BingX::pairMaxNotional(const TradingPair &pair)
 
 void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<BingXSpotOrder> spotOrder)
 {
-    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+    // recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
     auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
     auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
         // indicates a successful response
         if(statusCode == 200)
         {
-            recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 placeSpotOrder for orderID %3 success").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+            recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 placeSpotOrder for orderID %3 success. msg: %4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID, response.toJson()));
             QJsonObject responseObject = response.object();
         }
         else
@@ -85,9 +85,9 @@ void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment,
     {
         parameters.insert("type", "MARKET");
         if(spotOrder->quantity < 0)
-            parameters.insert("quoteOrderQty", QStringLiteral("%1").arg(spotOrder->quoteOrderQuantity, 0, 'f'));
+            parameters.insert("quoteOrderQty", QStringLiteral("%1").arg(spotOrder->quoteOrderQuantity, 0, 'f', 15));
         else
-            parameters.insert("quantity", QStringLiteral("%1").arg(spotOrder->quantity, 0, 'f'));
+            parameters.insert("quantity", QStringLiteral("%1").arg(spotOrder->quantity, 0, 'f', 15));
         if(!spotOrder->userOrderID.isEmpty())
             parameters.insert("newClientOrderId", spotOrder->userOrderID);
         if(spotOrder->timeInForce != BingXTimeInForce::GTC)
@@ -108,6 +108,12 @@ void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment,
     default:
         return;
     }
+    QStringList paramsStringList;
+    for(auto i = parameters.cbegin(), end = parameters.cend(); i != end; ++i)
+    {
+        paramsStringList.append(QStringLiteral("%1:%2").arg(i.key(), i.value()));
+    }
+    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. params: %4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID, paramsStringList.join(',')));
     prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, MarketType::Spot, "placeSpotOrder", 0, "/openApi/spot/v1/trade/order", HTTPRequestType::POST, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
 }
 
@@ -357,9 +363,9 @@ void BingX::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environmen
         // indicates a successful response
         if(statusCode == 200)
         {
-            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 received assets successfully").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
             QHash<Currency, SpotCurrencyBalanceStatus> balances;
             QJsonArray balancesArray = response.object().value("data").toObject().value("balances").toArray();
+            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 received assets successfully: \n%4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market), QJsonDocument {balancesArray}.toJson()));
             for(const auto &entry : std::as_const(balancesArray))
             {
                 QJsonObject balanceObject = entry.toObject();
@@ -439,7 +445,8 @@ void BingX::handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<Br
             QJsonValue assetsJsonValue = jsonObject.value("a");
             QJsonObject assetsJsonObject = assetsJsonValue.toObject();
             QJsonArray changedAssetBalanceArray = assetsJsonObject.value("B").toArray();
-            for(auto entry : changedAssetBalanceArray)
+            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 received balance changes \n%5").arg(BrokerEnvironment::getStringRepresentation(account->environment), account->credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot), account->privateSpotWebSocket.url.toDisplayString(), QJsonDocument {changedAssetBalanceArray}.toJson()));
+            for(const auto &entry : std::as_const(changedAssetBalanceArray))
             {
                 QJsonObject assetChangeDeteils = entry.toObject();
                 Currency currency {assetChangeDeteils.value("a").toVariant().toString()};
@@ -764,6 +771,11 @@ void BingX::initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEn
     QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::errorOccurred, this, [=, this](QAbstractSocket::SocketError error) {
         auto &endpointSptr = spotPublicWebSocketStreams[environment];
         recordLog(Logger::Yellow, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()).arg(error).arg(endpointSptr->webSocketConnection.errorString()));
+    });
+    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::disconnected, this, [=, this]() {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        recordLog(Logger::Yellow, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 disconnected. reconnecting...").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
+        endpointSptr->reconnectTimer.start();
     });
     QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::connected, this, [=, this]() {
         auto &endpointSptr = spotPublicWebSocketStreams[environment];

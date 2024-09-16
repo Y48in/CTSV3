@@ -43,6 +43,7 @@ class WaveStrategy : public StrategyModuleBase, public ITradeModule
     Q_INTERFACES(StrategyModuleBase)
 public:
     explicit WaveStrategy(QObject *parent = nullptr);
+    void setBroker(QSharedPointer<IBroker> broker);
 
     int priceUpdateIntervalMS() const;
     double priceImmediateUpdateThreshold() const;
@@ -63,6 +64,7 @@ private slots:
     void handleSDeleteExpiredTicksTimerTimeout(QDateTime updateTime);
 
 private:
+    QSharedPointer<IBroker> m_broker;
     // trade level logic
     QDateTime lastPriceUpdateTime;
     QTimer priceUpdateTimer {this};
@@ -70,15 +72,15 @@ private:
     double weightedAveragePrice {0};
     bool haveNewTrades {false};
     double lastPrice {0};
-    double m_priceImmediateUpdateThreshold {0.05};
+    double m_priceImmediateUpdateThreshold {0.0005};
 
     // price level logic
-    double exchangeFeePerTransaction {0.002};
+    double exchangeFeePerTransaction {0.001};
     // height divided to channel height ratio. NOTE: this should be less than 0.5
-    double normalizedInvestableDistanceFromEdges {0.0025};
-    double minimumNormalizedChannelHeight {2*exchangeFeePerTransaction/(1-2*normalizedInvestableDistanceFromEdges)};
-    double normalizedTriggerHeight {0.0017};
-    double normalizedStopLoss {0.0022};
+    double normalizedInvestableDistanceFromEdges {0.001};
+    double minimumNormalizedChannelHeight {/*2*exchangeFeePerTransaction/(1-2*normalizedInvestableDistanceFromEdges)*/ 0.035};
+    double normalizedTriggerHeight {0.0018};
+    double normalizedStopLoss {0.002};
     quint64 lastPriceID {0};
     inline quint64 getPriceUniqueID() {return ++lastPriceID;};
     // this is our channel's price ticks
@@ -98,10 +100,10 @@ private:
     inline void clearSlopeTicks();
     QDateTime lastSDeleteExpiredTicksTime;
     QTimer sDeleteExpiredTicksTimer {this};
-    int sTimeFrameMS {1000*60};
+    int sTimeFrameMS {1000*60*30};
     QMap<ReliableDouble, QMap<quint64, PriceTick *> > sTickByPriceMap;
     QMap<quint64, PriceTick *> sTickByIDMap;
-    double sChangeThreshold {0.071};
+    double sChangeThreshold {0.0052};
 };
 
 #endif // WAVESTRATEGY_H

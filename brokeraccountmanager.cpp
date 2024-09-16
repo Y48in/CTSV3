@@ -34,6 +34,8 @@ void BrokerAccountManager::setBrokerType(const BrokerType::BrokerTypeEnum &newBr
     case BrokerType::BingX:
     {
         orderManager.reset(new BingXOrderManager);
+        if(broker)
+            orderManager->setBroker(broker);
     }
     break;
     default:
@@ -73,13 +75,13 @@ SpotMarketManager *BrokerAccountManager::spotMarketManager()
 
 void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)
 {
-    // qDebug() << "new evaluation: ";
-    // qDebug() << "market: " << market;
-    // qDebug() << "pair: " << pair.toString();
-    // qDebug() << "priority: " << evaluation.priority;
-    // qDebug() << "marketStatus: " << evaluation.marketStatus;
-    // qDebug() << "investOpportunityOpen: " << evaluation.investOpportunityOpen;
-    // qDebug() << "profitabilityIndex: " << evaluation.profitabilityIndex;
+    qDebug() << "new evaluation: ";
+    qDebug() << "market: " << market;
+    qDebug() << "pair: " << pair.toString();
+    qDebug() << "priority: " << evaluation.priority;
+    qDebug() << "marketStatus: " << evaluation.marketStatus;
+    qDebug() << "investOpportunityOpen: " << evaluation.investOpportunityOpen;
+    qDebug() << "profitabilityIndex: " << evaluation.profitabilityIndex;
     // return;
     if(pair.baseCurrency == pair.quoteCurrency)
         return;

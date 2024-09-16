@@ -1,10 +1,15 @@
 #include "spotmarketmanager.h"
+#include <QTimer>
 
 SpotMarketManager::SpotMarketManager(SpotBalanceManager &balanceManager, QObject *parent)
     : QObject{parent}
     , m_balanceManager(balanceManager)
 {
-    QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, &SpotMarketManager::onBalanceAvailableChanged);
+    QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, [&](Currency changedCurrency, double available) {
+        QTimer::singleShot(4000, this, [=, this]() {
+            onBalanceAvailableChanged(changedCurrency, available);
+        });
+    });
 }
 
 void SpotMarketManager::setPriceTracker(QSharedPointer<PriceTracker> priceTracker)
@@ -86,24 +91,26 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
         const auto &currentEvaluation = evaluations[changedCurrency];
         if(currentEvaluation.marketStatus == MarketStatus::Rising)
         {
-            for(auto i = investableMarketsCategorizedAndSorted.cbegin(), end = investableMarketsCategorizedAndSorted.cend(); i != end; ++i)
-            {
-                const auto &priority = i.key();
-                const auto &marketsMap = i.value();
-                auto j = marketsMap[MarketStatus::Rising].cend(), jBegin = marketsMap[MarketStatus::Rising].cbegin();
-                if(j != jBegin)
-                {
-                    do {
-                        --j;
-                        const auto &profitabilityIndex = j.key();
-                        if((profitabilityIndex-currentEvaluation.profitabilityIndex)/currentEvaluation.profitabilityIndex < m_switchThreshold)
-                            return;
-                        const auto &currencies = j.value();
-                        if(!attemptInvestment(currencies, changedCurrency, newQuantity))
-                            return;
-                    } while (j != jBegin);
-                }
-            }
+            // if(static_cast<double>(currentEvaluation.profitabilityIndex) == 0)
+            //     return;
+            // for(auto i = investableMarketsCategorizedAndSorted.cbegin(), end = investableMarketsCategorizedAndSorted.cend(); i != end; ++i)
+            // {
+            //     const auto &priority = i.key();
+            //     const auto &marketsMap = i.value();
+            //     auto j = marketsMap[MarketStatus::Rising].cend(), jBegin = marketsMap[MarketStatus::Rising].cbegin();
+            //     if(j != jBegin)
+            //     {
+            //         do {
+            //             --j;
+            //             const auto &profitabilityIndex = j.key();
+            //             if((profitabilityIndex-currentEvaluation.profitabilityIndex)/currentEvaluation.profitabilityIndex < m_switchThreshold)
+            //                 return;
+            //             const auto &currencies = j.value();
+            //             if(!attemptInvestment(currencies, changedCurrency, newQuantity))
+            //                 return;
+            //         } while (j != jBegin);
+            //     }
+            // }
         }
         else
         {

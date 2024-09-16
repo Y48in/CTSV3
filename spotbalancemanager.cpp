@@ -128,14 +128,19 @@ void SpotBalanceManager::onPriceAdded(const TradingPair &pair)
         m_totalAssetAmount += m_priceTracker->price(pair) * currentAssetQuantity;
     }
     // TODO: do this via a global limit amount for currencies with unspecified limits, alongside a boolean to not limit this currency market using the global limit
-    assetObject.limits[BalanceLimitType::FractionOfTotalAssets] = 0.1;
+    // assetObject.limits[BalanceLimitType::FractionOfTotalAssets] = 0.5;
 }
 
 void SpotBalanceManager::onBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance)
 {
     auto &targetAsset = assets[currency];
     auto &targetBalance = targetAsset.balance;
-    if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
+    if(currency == m_referenceCurrency)
+    {
+        m_totalAssetAmount += newBalance.free - targetBalance.freeQuantityReportedByExchange;
+        m_totalAssetAmount += newBalance.blocked - targetBalance.blockedQuantityReportedByExchange;
+    }
+    else if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
     {
         const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
         m_totalAssetAmount += priceToRef * (newBalance.free - targetBalance.freeQuantityReportedByExchange);

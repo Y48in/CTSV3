@@ -58,6 +58,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
     default:
         return;
     }
+    strategySptr->setBroker(brokers[broker]);
     activeStrategies[strategyType][broker][environment][market][pair] = strategySptr;
     // add the plug and its connections
     auto &strategyPlugSptr = strategyPlugs[strategyType][broker][environment][market][pair];
