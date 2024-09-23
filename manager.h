@@ -21,6 +21,7 @@
 #include "strategyplug.h"
 #include "UserAccountCredentials.h"
 #include "useraccount.h"
+#include "weightedaveragepricetracker.h"
 
 class Manager : public QObject
 {

@@ -2,7 +2,7 @@
 #define BROKERACCOUNTMANAGER_H
 
 #include <QObject>
-#include <QWeakPointer>
+#include <QSharedPointer>
 #include <QMap>
 #include <QMutableMapIterator>
 #include <QHash>
@@ -15,12 +15,13 @@
 #include "BrokerEnvironment.h"
 #include "MarketType.h"
 #include "TradingPair.h"
-#include "MarketEvaluation.h"
 #include "IBroker.h"
 #include "ordermanagerbase.h"
 #include "pricetracker.h"
 #include "spotbalancemanager.h"
 #include "spotmarketmanager.h"
+#include "StrategyType.h"
+#include "profitplan.h"
 
 // every currency that is input to this MUST have a USDT pair with it first, and only then it can also pair with other currencies
 class BrokerAccountManager : public QObject
@@ -44,7 +45,7 @@ public:
 
     SpotMarketManager *spotMarketManager();
 
-    void onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation);
+    void onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
     void onSpotBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance);
     void onSpotBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances);
 

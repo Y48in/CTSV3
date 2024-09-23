@@ -4,15 +4,15 @@ UserAccount::UserAccount(QObject *parent)
     : QObject{parent}
 {
     // connect strategy router output (routed evaluations) to market selector
-    QObject::connect(&m_strategyRouter, &StrategyRouter::brokerMarketPairRoutedEvaluationSet, &m_marketSelector, &MarketSelector::onBrokerMarketPairEvaluationSet);
+    QObject::connect(&m_strategyRouter, &StrategyRouter::brokerMarketPairRoutedProfitPlanSet, &m_marketSelector, &MarketSelector::onBrokerMarketPairProfitPlanSet);
     // connect market selector output (filtered evaluations) to target BrokerAccount
-    QObject::connect(&m_marketSelector, &MarketSelector::brokerMarketPairFilteredEvaluationSet, this, [&](BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation) {
+    QObject::connect(&m_marketSelector, &MarketSelector::brokerMarketPairFilteredProfitPlanSet, this, [&](StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan) {
         auto &recipientBrokerAccounts = brokerAccounts[broker][environment];
         for(auto i = recipientBrokerAccounts.cbegin(), end = recipientBrokerAccounts.cend(); i != end; ++i)
         {
             const auto &brokerAccountCredentials = i.key();
             const auto &brokerAccountBaseSptr = i.value();
-            brokerAccountBaseSptr->onMarketPairEvaluationSet(market, pair, evaluation);
+            brokerAccountBaseSptr->onMarketPairProfitPlanSet(strategyType, market, pair, profitPlan);
         }
     });
 }

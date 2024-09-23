@@ -64,13 +64,13 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
     auto &strategyPlugSptr = strategyPlugs[strategyType][broker][environment][market][pair];
     strategyPlugSptr.reset(new StrategyPlug);
     QWeakPointer<StrategyPlug> strategyPlugWeakPtr {strategyPlugSptr};
-    QObject::connect(strategySptr.get(), &StrategyModuleBase::newEvaluation, this, [=, this](MarketEvaluation evaluation) {
+    QObject::connect(strategySptr.get(), &StrategyModuleBase::newProfitPlan, this, [=, this](QSharedPointer<ProfitPlan> profitPlan) {
         auto strategyPlugSptr = strategyPlugWeakPtr.lock();
         if(!strategyPlugSptr)
             return;
-        strategyPlugSptr->evaluationSet(pair, evaluation);
+        strategyPlugSptr->profitPlanSet(pair, profitPlan);
     });
-    QObject::connect(strategyPlugSptr.get(), &StrategyPlug::pairEvaluationSet, this, [=, this](TradingPair pair, MarketEvaluation evaluation) {
+    QObject::connect(strategyPlugSptr.get(), &StrategyPlug::pairProfitPlanSet, this, [=, this](TradingPair pair, QSharedPointer<ProfitPlan> profitPlan) {
         const auto &subscribedAccountCredentialsSet = plugResultSubscriptions[strategyType][broker][environment][market][pair];
         for(const auto &credential : subscribedAccountCredentialsSet)
         {
@@ -78,7 +78,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
                 continue;
             auto &targetUserAccountSptr = m_userAccounts[credential];
             auto &targetStrategyRouterRef = targetUserAccountSptr->strategyRouter();
-            targetStrategyRouterRef.onBrokerMarketPairStrategyEvaluationSet(strategyType, broker, environment, market, pair, evaluation);
+            targetStrategyRouterRef.onBrokerMarketPairStrategyProfitPlanSet(strategyType, broker, environment, market, pair, profitPlan);
         }
     });
 }

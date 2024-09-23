@@ -2,13 +2,15 @@
 #define SPOTMARKETMANAGER_H
 
 #include <QObject>
-#include <QWeakPointer>
+#include <QSharedPointer>
 #include <QSet>
 #include <QMapIterator>
 
 #include "TradingPair.h"
 #include "MarketEvaluation.h"
 #include "spotbalancemanager.h"
+#include "StrategyType.h"
+#include "profitplan.h"
 
 class SpotMarketManager : public QObject
 {
@@ -21,7 +23,7 @@ public:
     double switchThreshold() const;
     void setSwitchThreshold(double newSwitchThreshold);
 
-    void onMarketPairEvaluationSet(TradingPair pair, MarketEvaluation evaluation);
+    void onMarketPairEvaluationSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
     void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
     void onPriceAdded(const TradingPair &pair);
 
@@ -39,7 +41,7 @@ private:
     double m_switchThreshold {0.2};
     // we only evaluate market conditions if the quote currency is a stablecoin. right now we only use USDT, but it can be anything as long as it is a stablecoin
     // Currency m_referenceCurrency {CurrencyName::USDT};
-    QHash<Currency, MarketEvaluation> evaluations;
+    QHash<Currency, QSharedPointer<ProfitPlan> > profitPlans;
     QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > investableMarketsCategorizedAndSorted;
     QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > notInvestableMarketsCategorizedAndSorted;
 

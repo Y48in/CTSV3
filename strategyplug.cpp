@@ -4,34 +4,34 @@ StrategyPlug::StrategyPlug(QObject *parent)
     : QObject{parent}
 {}
 
-void StrategyPlug::evaluationSet(TradingPair pair, MarketEvaluation evaluation)
+const QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, QSharedPointer<ProfitPlan> > > > &StrategyPlug::sortedProfitPlans() const
 {
-    if(evaluations.contains(pair))
-    {
-        const auto &oldEvaluation = evaluations[pair];
-        const auto &oldProfitabilityIndex = oldEvaluation.profitabilityIndex;
-        const auto &oldMarketStatus = oldEvaluation.marketStatus;
-        categorizedAndSortedEvaluations[oldMarketStatus][oldProfitabilityIndex].remove(pair);
-        if(categorizedAndSortedEvaluations[oldMarketStatus][oldProfitabilityIndex].isEmpty())
-            categorizedAndSortedEvaluations[oldMarketStatus].remove(oldProfitabilityIndex);
+    return categorizedAndSortedProfitPlans;
+}
 
-        const auto &newProfitabilityIndex = evaluation.profitabilityIndex;
-        const auto &newMarketStatus = evaluation.marketStatus;
-        categorizedAndSortedEvaluations[newMarketStatus][newProfitabilityIndex].insert(pair, evaluation);
-        emit pairEvaluationSet(pair, evaluation);
-        evaluations[pair] = evaluation;
+void StrategyPlug::profitPlanSet(TradingPair pair, QSharedPointer<ProfitPlan> profitPlan)
+{
+    if(profitPlans.contains(pair))
+    {
+        const auto &oldProfitPlan = profitPlans[pair];
+        const auto &oldProfitabilityIndex = oldProfitPlan->profitabilityIndex();
+        const auto &oldMarketStatus = oldProfitPlan->marketStatus();
+        categorizedAndSortedProfitPlans[oldMarketStatus][oldProfitabilityIndex].remove(pair);
+        if(categorizedAndSortedProfitPlans[oldMarketStatus][oldProfitabilityIndex].isEmpty())
+            categorizedAndSortedProfitPlans[oldMarketStatus].remove(oldProfitabilityIndex);
+
+        const auto &newProfitabilityIndex = profitPlan->profitabilityIndex();
+        const auto &newMarketStatus = profitPlan->marketStatus();
+        categorizedAndSortedProfitPlans[newMarketStatus][newProfitabilityIndex].insert(pair, profitPlan);
+        emit pairProfitPlanSet(pair, profitPlan);
+        profitPlans[pair] = profitPlan;
     }
     else
     {
-        const auto &newProfitabilityIndex = evaluation.profitabilityIndex;
-        const auto &newMarketStatus = evaluation.marketStatus;
-        categorizedAndSortedEvaluations[newMarketStatus][newProfitabilityIndex].insert(pair, evaluation);
-        evaluations[pair] = evaluation;
-        emit pairEvaluationSet(pair, evaluation);
+        const auto &newProfitabilityIndex = profitPlan->profitabilityIndex();
+        const auto &newMarketStatus = profitPlan->marketStatus();
+        categorizedAndSortedProfitPlans[newMarketStatus][newProfitabilityIndex].insert(pair, profitPlan);
+        profitPlans[pair] = profitPlan;
+        emit pairProfitPlanSet(pair, profitPlan);
     }
-}
-
-const QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > &StrategyPlug::sortedEvaluations() const
-{
-    return categorizedAndSortedEvaluations;
 }

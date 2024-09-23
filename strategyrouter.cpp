@@ -4,36 +4,36 @@ StrategyRouter::StrategyRouter(QObject *parent)
     : QObject{parent}
 {}
 
-const QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > > > > &StrategyRouter::sortedEvaluations() const
+const QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, QSharedPointer<ProfitPlan> > > > > > > > &StrategyRouter::sortedProfitPlans() const
 {
-    return categorizedAndSortedEvaluations;
+    return categorizedAndSortedProfitPlans;
 }
 
-void StrategyRouter::onBrokerMarketPairStrategyEvaluationSet(StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)
+void StrategyRouter::onBrokerMarketPairStrategyProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan)
 {
     Q_UNUSED(strategyType)
     // No routing. For now...
-    if(evaluations[broker][environment][market].contains(pair))
+    if(profitPlans[strategyType][broker][environment][market].contains(pair))
     {
-        const auto &oldEvaluation = evaluations[broker][environment][market][pair];
-        const auto &oldProfitabilityIndex = oldEvaluation.profitabilityIndex;
-        const auto &oldMarketStatus = oldEvaluation.marketStatus;
-        categorizedAndSortedEvaluations[broker][environment][market][oldMarketStatus][oldProfitabilityIndex].remove(pair);
-        if(categorizedAndSortedEvaluations[broker][environment][market][oldMarketStatus][oldProfitabilityIndex].isEmpty())
-            categorizedAndSortedEvaluations[broker][environment][market][oldMarketStatus].remove(oldProfitabilityIndex);
+        const auto &oldProfitPlan = profitPlans[strategyType][broker][environment][market][pair];
+        const auto &oldProfitabilityIndex = oldProfitPlan->profitabilityIndex();
+        const auto &oldMarketStatus = oldProfitPlan->marketStatus();
+        categorizedAndSortedProfitPlans[strategyType][broker][environment][market][oldMarketStatus][oldProfitabilityIndex].remove(pair);
+        if(categorizedAndSortedProfitPlans[strategyType][broker][environment][market][oldMarketStatus][oldProfitabilityIndex].isEmpty())
+            categorizedAndSortedProfitPlans[strategyType][broker][environment][market][oldMarketStatus].remove(oldProfitabilityIndex);
 
-        const auto &newProfitabilityIndex = evaluation.profitabilityIndex;
-        const auto &newMarketStatus = evaluation.marketStatus;
-        categorizedAndSortedEvaluations[broker][environment][market][newMarketStatus][newProfitabilityIndex].insert(pair, evaluation);
-        emit brokerMarketPairRoutedEvaluationSet(broker, environment, market, pair, evaluation);
-        evaluations[broker][environment][market][pair] = evaluation;
+        const auto &newProfitabilityIndex = profitPlan->profitabilityIndex();
+        const auto &newMarketStatus = profitPlan->marketStatus();
+        categorizedAndSortedProfitPlans[strategyType][broker][environment][market][newMarketStatus][newProfitabilityIndex].insert(pair, profitPlan);
+        emit brokerMarketPairRoutedProfitPlanSet(strategyType, broker, environment, market, pair, profitPlan);
+        profitPlans[strategyType][broker][environment][market][pair] = profitPlan;
     }
     else
     {
-        const auto &newProfitabilityIndex = evaluation.profitabilityIndex;
-        const auto &newMarketStatus = evaluation.marketStatus;
-        categorizedAndSortedEvaluations[broker][environment][market][newMarketStatus][newProfitabilityIndex].insert(pair, evaluation);
-        evaluations[broker][environment][market][pair] = evaluation;
-        emit brokerMarketPairRoutedEvaluationSet(broker, environment, market, pair, evaluation);
+        const auto &newProfitabilityIndex = profitPlan->profitabilityIndex();
+        const auto &newMarketStatus = profitPlan->marketStatus();
+        categorizedAndSortedProfitPlans[strategyType][broker][environment][market][newMarketStatus][newProfitabilityIndex].insert(pair, profitPlan);
+        profitPlans[strategyType][broker][environment][market][pair] = profitPlan;
+        emit brokerMarketPairRoutedProfitPlanSet(strategyType, broker, environment, market, pair, profitPlan);
     }
 }

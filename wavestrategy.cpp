@@ -117,21 +117,21 @@ void WaveStrategy::handleSDeleteExpiredTicksTimerTimeout(QDateTime updateTime)
     }
 }
 
-void WaveStrategy::updateEvaluation(MarketEvaluation evaluation)
-{
-    if(evaluation == lastEvaluation)
-        return;
-    lastEvaluation = evaluation;
-    qDebug() << "wave strategy new evaluation emitted";
-    emit newEvaluation(evaluation);
-}
+// void WaveStrategy::updateEvaluation(MarketEvaluation evaluation)
+// {
+    // if(evaluation == lastEvaluation)
+    //     return;
+    // lastEvaluation = evaluation;
+    // qDebug() << "wave strategy new evaluation emitted";
+    // emit newEvaluation(evaluation);
+// }
 
 void WaveStrategy::updateInvestableOnly(bool isInvestable)
 {
-    if(isInvestable == lastEvaluation.investOpportunityOpen)
-        return;
-    lastEvaluation.investOpportunityOpen = isInvestable;
-    emit newEvaluation(lastEvaluation);
+    // if(isInvestable == lastEvaluation.investOpportunityOpen)
+    //     return;
+    // lastEvaluation.investOpportunityOpen = isInvestable;
+    // emit newEvaluation(lastEvaluation);
 }
 
 void WaveStrategy::newPriceTick(QDateTime priceTime, double price)
@@ -202,134 +202,134 @@ void WaveStrategy::clearSlopeTicks()
 
 void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
 {
-    newPriceTick(priceTime, price);
-    sNewPriceTick(priceTime, price);
-    if(lastSDeleteExpiredTicksTime.isNull())
-        lastSDeleteExpiredTicksTime = priceTime;
-    if(lastSDeleteExpiredTicksTime.msecsTo(priceTime) >= sDeleteExpiredTicksTimer.interval())
-    {
-        handleSDeleteExpiredTicksTimerTimeout(priceTime);
-        sDeleteExpiredTicksTimer.start();
-    }
-    double sLowestTimeFramePrice = sTickByPriceMap.firstKey();
-    double sHighestTimeFramePrice = sTickByPriceMap.lastKey();
-    double sChangeRateFromLowest = (price - sLowestTimeFramePrice)/sLowestTimeFramePrice;
-    double sChangeRateFromHighest = (price - sHighestTimeFramePrice)/sHighestTimeFramePrice;
-    qDebug() << "";
-    qDebug() << "price:" << price;
-    qDebug() << "priceTime:" << priceTime.toString("hh:mm:ss.z");
-    qDebug() << "sTicks count:" << sTickByIDMap.size();
-    qDebug() << "sChangeRateFromHighest:" <<  QStringLiteral("%1").arg(sChangeRateFromHighest, 0, 'f', 4);
-    qDebug() << "sChangeRateFromLowest:" << QStringLiteral("%1").arg(sChangeRateFromLowest, 0, 'f', 4);
-    if(sChangeRateFromLowest >= sChangeThreshold)
-    {
-        cutFromLastLowestPrice();
-        MarketEvaluation evaluation;
-        evaluation.priority = 1;
-        evaluation.marketStatus = MarketStatus::Rising;
-        evaluation.investOpportunityOpen = true;
-        evaluation.profitabilityIndex = sChangeRateFromLowest/(sTickByIDMap.first()->elapsedHour(sTickByIDMap.last()->registerTime()));
-        updateEvaluation(evaluation);
-        clearSlopeTicks();
-    }
-    else if(sChangeRateFromHighest <= -sChangeThreshold)
-    {
-        cutFromLastHighestPrice();
-        MarketEvaluation evaluation;
-        evaluation.priority = 1;
-        evaluation.marketStatus = MarketStatus::Falling;
-        evaluation.investOpportunityOpen = true;
-        evaluation.profitabilityIndex = sChangeRateFromHighest/(sTickByIDMap.first()->elapsedHour(sTickByIDMap.last()->registerTime()));
-        updateEvaluation(evaluation);
-        clearSlopeTicks();
-    }
+    // newPriceTick(priceTime, price);
+    // sNewPriceTick(priceTime, price);
+    // if(lastSDeleteExpiredTicksTime.isNull())
+    //     lastSDeleteExpiredTicksTime = priceTime;
+    // if(lastSDeleteExpiredTicksTime.msecsTo(priceTime) >= sDeleteExpiredTicksTimer.interval())
+    // {
+    //     handleSDeleteExpiredTicksTimerTimeout(priceTime);
+    //     sDeleteExpiredTicksTimer.start();
+    // }
+    // double sLowestTimeFramePrice = sTickByPriceMap.firstKey();
+    // double sHighestTimeFramePrice = sTickByPriceMap.lastKey();
+    // double sChangeRateFromLowest = (price - sLowestTimeFramePrice)/sLowestTimeFramePrice;
+    // double sChangeRateFromHighest = (price - sHighestTimeFramePrice)/sHighestTimeFramePrice;
+    // qDebug() << "";
+    // qDebug() << "price:" << price;
+    // qDebug() << "priceTime:" << priceTime.toString("hh:mm:ss.z");
+    // qDebug() << "sTicks count:" << sTickByIDMap.size();
+    // qDebug() << "sChangeRateFromHighest:" <<  QStringLiteral("%1").arg(sChangeRateFromHighest, 0, 'f', 4);
+    // qDebug() << "sChangeRateFromLowest:" << QStringLiteral("%1").arg(sChangeRateFromLowest, 0, 'f', 4);
+    // if(sChangeRateFromLowest >= sChangeThreshold)
+    // {
+    //     cutFromLastLowestPrice();
+    //     MarketEvaluation evaluation;
+    //     evaluation.priority = 1;
+    //     evaluation.marketStatus = MarketStatus::Rising;
+    //     evaluation.investOpportunityOpen = true;
+    //     evaluation.profitabilityIndex = sChangeRateFromLowest/(sTickByIDMap.first()->elapsedHour(sTickByIDMap.last()->registerTime()));
+    //     updateEvaluation(evaluation);
+    //     clearSlopeTicks();
+    // }
+    // else if(sChangeRateFromHighest <= -sChangeThreshold)
+    // {
+    //     cutFromLastHighestPrice();
+    //     MarketEvaluation evaluation;
+    //     evaluation.priority = 1;
+    //     evaluation.marketStatus = MarketStatus::Falling;
+    //     evaluation.investOpportunityOpen = true;
+    //     evaluation.profitabilityIndex = sChangeRateFromHighest/(sTickByIDMap.first()->elapsedHour(sTickByIDMap.last()->registerTime()));
+    //     updateEvaluation(evaluation);
+    //     clearSlopeTicks();
+    // }
 
-    double lowestChannelPrice = tickByPriceMap.firstKey();
-    double highestChannelPrice = tickByPriceMap.lastKey();
-    qDebug() << "ticks count:" << tickByIDMap.size();
-    qDebug() << "highestChannelPrice:" << highestChannelPrice;
-    qDebug() << "lowestChannelPrice:" << lowestChannelPrice;
-    double channelHeight = highestChannelPrice - lowestChannelPrice;
-    double channelMedian = (highestChannelPrice + lowestChannelPrice)/2;
-    double normalizedChannelHeight = channelHeight/channelMedian;
-    if(lastEvaluation.marketStatus == MarketStatus::Rising)
-    {
-        if(price < lowestChannelPrice*(1-normalizedStopLoss))
-        {
-            MarketEvaluation evaluation;
-            evaluation.priority = 2;
-            evaluation.marketStatus = MarketStatus::Falling;
-            evaluation.profitabilityIndex = 0;
-            evaluation.investOpportunityOpen = true;
-            updateEvaluation(evaluation);
-        }
-        else if(lastEvaluation.priority == 2 && price > lowestChannelPrice*(1+normalizedInvestableDistanceFromEdges))
-        {
-            updateInvestableOnly(false);
-        }
-    }
-    else if(lastEvaluation.marketStatus == MarketStatus::Falling)
-    {
-        if(price > highestChannelPrice*(1+normalizedStopLoss))
-        {
-            MarketEvaluation evaluation;
-            evaluation.priority = 2;
-            evaluation.marketStatus = MarketStatus::Rising;
-            evaluation.profitabilityIndex = 0;
-            evaluation.investOpportunityOpen = true;
-            updateEvaluation(evaluation);
-        }
-        else if(lastEvaluation.priority == 2 && price < highestChannelPrice*(1-normalizedInvestableDistanceFromEdges))
-        {
-            updateInvestableOnly(false);
-        }
-    }
-    qDebug() << "normalizedChannelHeight:" << QStringLiteral("%1").arg(normalizedChannelHeight, 0, 'f', 4);
-    if(normalizedChannelHeight < minimumNormalizedChannelHeight)
-    {
-        return;
-    }
-    qDebug() << "high trigger price:" << highestChannelPrice*(1-normalizedTriggerHeight);
-    qDebug() << "low trigger price:" << lowestChannelPrice*(1+normalizedTriggerHeight);
-    if(lastEvaluation.marketStatus == MarketStatus::Rising)
-    {
-        if(price < highestChannelPrice*(1-normalizedTriggerHeight))
-        {
-            cutFromLastHighestPrice();
-            MarketEvaluation evaluation;
-            evaluation.priority = 2;
-            evaluation.marketStatus = MarketStatus::Falling;
-            const auto &oldestTick = tickByIDMap.first();
-            evaluation.profitabilityIndex = normalizedChannelHeight/std::max(oldestTick->elapsedHour(priceTime), 1.0);
-            if(price < highestChannelPrice*(1-normalizedInvestableDistanceFromEdges))
-                evaluation.investOpportunityOpen = false;
-            else
-                evaluation.investOpportunityOpen = true;
-            updateEvaluation(evaluation);
-        }
-    }
-    else if(lastEvaluation.marketStatus == MarketStatus::Falling)
-    {
-        if(price > lowestChannelPrice*(1+normalizedTriggerHeight))
-        {
-            cutFromLastLowestPrice();
-            MarketEvaluation evaluation;
-            evaluation.priority = 2;
-            evaluation.marketStatus = MarketStatus::Rising;
-            const auto &oldestTick = tickByIDMap.first();
-            evaluation.profitabilityIndex = normalizedChannelHeight/std::max(oldestTick->elapsedHour(priceTime), 1.0);
-            if(price > lowestChannelPrice*(1+normalizedInvestableDistanceFromEdges))
-                evaluation.investOpportunityOpen = false;
-            else
-                evaluation.investOpportunityOpen = true;
-            updateEvaluation(evaluation);
-        }
-    }
-    else
-    {
-        if(price > channelMedian)
-            lastEvaluation.marketStatus = MarketStatus::Rising;
-        else
-            lastEvaluation.marketStatus = MarketStatus::Falling;
-    }
+    // double lowestChannelPrice = tickByPriceMap.firstKey();
+    // double highestChannelPrice = tickByPriceMap.lastKey();
+    // qDebug() << "ticks count:" << tickByIDMap.size();
+    // qDebug() << "highestChannelPrice:" << highestChannelPrice;
+    // qDebug() << "lowestChannelPrice:" << lowestChannelPrice;
+    // double channelHeight = highestChannelPrice - lowestChannelPrice;
+    // double channelMedian = (highestChannelPrice + lowestChannelPrice)/2;
+    // double normalizedChannelHeight = channelHeight/channelMedian;
+    // if(lastEvaluation.marketStatus == MarketStatus::Rising)
+    // {
+    //     if(price < lowestChannelPrice*(1-normalizedStopLoss))
+    //     {
+    //         MarketEvaluation evaluation;
+    //         evaluation.priority = 2;
+    //         evaluation.marketStatus = MarketStatus::Falling;
+    //         evaluation.profitabilityIndex = 0;
+    //         evaluation.investOpportunityOpen = true;
+    //         updateEvaluation(evaluation);
+    //     }
+    //     else if(lastEvaluation.priority == 2 && price > lowestChannelPrice*(1+normalizedInvestableDistanceFromEdges))
+    //     {
+    //         updateInvestableOnly(false);
+    //     }
+    // }
+    // else if(lastEvaluation.marketStatus == MarketStatus::Falling)
+    // {
+    //     if(price > highestChannelPrice*(1+normalizedStopLoss))
+    //     {
+    //         MarketEvaluation evaluation;
+    //         evaluation.priority = 2;
+    //         evaluation.marketStatus = MarketStatus::Rising;
+    //         evaluation.profitabilityIndex = 0;
+    //         evaluation.investOpportunityOpen = true;
+    //         updateEvaluation(evaluation);
+    //     }
+    //     else if(lastEvaluation.priority == 2 && price < highestChannelPrice*(1-normalizedInvestableDistanceFromEdges))
+    //     {
+    //         updateInvestableOnly(false);
+    //     }
+    // }
+    // qDebug() << "normalizedChannelHeight:" << QStringLiteral("%1").arg(normalizedChannelHeight, 0, 'f', 4);
+    // if(normalizedChannelHeight < minimumNormalizedChannelHeight)
+    // {
+    //     return;
+    // }
+    // qDebug() << "high trigger price:" << highestChannelPrice*(1-normalizedTriggerHeight);
+    // qDebug() << "low trigger price:" << lowestChannelPrice*(1+normalizedTriggerHeight);
+    // if(lastEvaluation.marketStatus == MarketStatus::Rising)
+    // {
+    //     if(price < highestChannelPrice*(1-normalizedTriggerHeight))
+    //     {
+    //         cutFromLastHighestPrice();
+    //         MarketEvaluation evaluation;
+    //         evaluation.priority = 2;
+    //         evaluation.marketStatus = MarketStatus::Falling;
+    //         const auto &oldestTick = tickByIDMap.first();
+    //         evaluation.profitabilityIndex = normalizedChannelHeight/std::max(oldestTick->elapsedHour(priceTime), 1.0);
+    //         if(price < highestChannelPrice*(1-normalizedInvestableDistanceFromEdges))
+    //             evaluation.investOpportunityOpen = false;
+    //         else
+    //             evaluation.investOpportunityOpen = true;
+    //         updateEvaluation(evaluation);
+    //     }
+    // }
+    // else if(lastEvaluation.marketStatus == MarketStatus::Falling)
+    // {
+    //     if(price > lowestChannelPrice*(1+normalizedTriggerHeight))
+    //     {
+    //         cutFromLastLowestPrice();
+    //         MarketEvaluation evaluation;
+    //         evaluation.priority = 2;
+    //         evaluation.marketStatus = MarketStatus::Rising;
+    //         const auto &oldestTick = tickByIDMap.first();
+    //         evaluation.profitabilityIndex = normalizedChannelHeight/std::max(oldestTick->elapsedHour(priceTime), 1.0);
+    //         if(price > lowestChannelPrice*(1+normalizedInvestableDistanceFromEdges))
+    //             evaluation.investOpportunityOpen = false;
+    //         else
+    //             evaluation.investOpportunityOpen = true;
+    //         updateEvaluation(evaluation);
+    //     }
+    // }
+    // else
+    // {
+    //     if(price > channelMedian)
+    //         lastEvaluation.marketStatus = MarketStatus::Rising;
+    //     else
+    //         lastEvaluation.marketStatus = MarketStatus::Falling;
+    // }
 }

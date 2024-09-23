@@ -28,14 +28,14 @@ void SpotMarketManager::setSwitchThreshold(double newSwitchThreshold)
     m_switchThreshold = newSwitchThreshold;
 }
 
-void SpotMarketManager::onMarketPairEvaluationSet(TradingPair pair, MarketEvaluation newEvaluation)
+void SpotMarketManager::onMarketPairEvaluationSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan)
 {
     // only use stable coin evaluations for sorting
     if(pair.quoteCurrency.type != CoinType::StableCoin)
         return;
-    if(evaluations.contains(pair.baseCurrency))
+    if(profitPlans.contains(pair.baseCurrency))
     {
-        const auto &oldEvaluation = evaluations[pair.baseCurrency];
+        const auto &oldEvaluation = profitPlans[pair.baseCurrency];
         auto removeFromHash = [&](QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > &targetHash) {
             targetHash[oldEvaluation.priority][oldEvaluation.marketStatus][oldEvaluation.profitabilityIndex].remove(pair.baseCurrency);
             if(targetHash[oldEvaluation.priority][oldEvaluation.marketStatus][oldEvaluation.profitabilityIndex].isEmpty())
@@ -46,7 +46,7 @@ void SpotMarketManager::onMarketPairEvaluationSet(TradingPair pair, MarketEvalua
         else
             removeFromHash(notInvestableMarketsCategorizedAndSorted);
     }
-    evaluations[pair.baseCurrency] = newEvaluation;
+    profitPlans[pair.baseCurrency] = newEvaluation;
     auto insertInHash = [&](QMap<quint32, QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QSet<Currency> > > > &targetHash) {
         targetHash[newEvaluation.priority][newEvaluation.marketStatus][newEvaluation.profitabilityIndex].insert(pair.baseCurrency);
     };
@@ -88,7 +88,7 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
     }
     else
     {
-        const auto &currentEvaluation = evaluations[changedCurrency];
+        const auto &currentEvaluation = profitPlans[changedCurrency];
         if(currentEvaluation.marketStatus == MarketStatus::Rising)
         {
             // if(static_cast<double>(currentEvaluation.profitabilityIndex) == 0)

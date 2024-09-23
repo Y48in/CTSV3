@@ -73,16 +73,8 @@ SpotMarketManager *BrokerAccountManager::spotMarketManager()
     return &m_spotMarketManager;
 }
 
-void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum market, TradingPair pair, MarketEvaluation evaluation)
+void BrokerAccountManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan)
 {
-    qDebug() << "new evaluation: ";
-    qDebug() << "market: " << market;
-    qDebug() << "pair: " << pair.toString();
-    qDebug() << "priority: " << evaluation.priority;
-    qDebug() << "marketStatus: " << evaluation.marketStatus;
-    qDebug() << "investOpportunityOpen: " << evaluation.investOpportunityOpen;
-    qDebug() << "profitabilityIndex: " << evaluation.profitabilityIndex;
-    // return;
     if(pair.baseCurrency == pair.quoteCurrency)
         return;
     // for investment limits, put limits in place based on number of steps existing inside current profitability index. this is also
@@ -105,7 +97,7 @@ void BrokerAccountManager::onMarketPairEvaluationSet(MarketType::MarketTypeEnum 
     // for now, invest in spot and market separately. later on we should manage all market wallets at once and move money around them based on some conditions and constraints
     switch (market) {
     case MarketType::Spot:
-        m_spotMarketManager.onMarketPairEvaluationSet(pair, evaluation);
+        m_spotMarketManager.onMarketPairEvaluationSet(strategyType, pair, profitPlan);
         break;
     default:
         break;

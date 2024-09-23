@@ -86,8 +86,8 @@ private:
     // this is our channel's price ticks
     QMap<ReliableDouble, QMap<quint64, PriceTick *> > tickByPriceMap;
     QMap<quint64, PriceTick *> tickByIDMap;
-    MarketEvaluation lastEvaluation;
-    inline void updateEvaluation(MarketEvaluation evaluation);
+    // MarketEvaluation lastEvaluation;
+    // inline void updateEvaluation(MarketEvaluation evaluation);
     inline void updateInvestableOnly(bool isInvestable);
     inline void newPriceTick(QDateTime priceTime, double price);
     inline void removePriceTick(PriceTick *tick);

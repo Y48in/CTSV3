@@ -6,9 +6,8 @@
 #include <QHash>
 #include <QSharedPointer>
 
-#include "weightedaveragepricetracker.h"
-#include "MarketEvaluation.h"
 #include "TradingPair.h"
+#include "profitplan.h"
 
 // class used to hold raw history of each strategy's output
 class StrategyPlug : public QObject
@@ -16,18 +15,17 @@ class StrategyPlug : public QObject
     Q_OBJECT
 public:
     explicit StrategyPlug(QObject *parent = nullptr);
-    inline const QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > &sortedEvaluations() const;
+    inline const QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, QSharedPointer<ProfitPlan> > > > &sortedProfitPlans() const;
 
 signals:
-    void pairEvaluationSet(TradingPair pair, MarketEvaluation evaluation);
+    void pairProfitPlanSet(TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
 
 public slots:
-    void evaluationSet(TradingPair pair, MarketEvaluation evaluation);
+    void profitPlanSet(TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
 
 private:
-    QSharedPointer<WeightedAveragePriceTracker> priceModuleSptr;
-    QHash<TradingPair, MarketEvaluation> evaluations;
-    QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, MarketEvaluation> > > categorizedAndSortedEvaluations;
+    QHash<TradingPair, QSharedPointer<ProfitPlan> > profitPlans;
+    QHash<MarketStatus::MarketStatusEnum, QMap<ReliableDouble, QHash<TradingPair, QSharedPointer<ProfitPlan> > > > categorizedAndSortedProfitPlans;
 };
 
 #endif // STRATEGYPLUG_H
