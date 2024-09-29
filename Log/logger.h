@@ -13,7 +13,10 @@ class Logger : public QObject
 {
     Q_OBJECT
 public:
-    explicit Logger(QObject *parent = nullptr);
+    static Logger& getInstance() {
+        static Logger instance;  // Guaranteed to be destroyed and instantiated on first use
+        return instance;
+    }
 
     enum LogSeverity {
         Red,
@@ -42,31 +45,35 @@ public:
         QString message;
     };
 
-    static bool announceGrayMessages();
-    static void setAnnounceGrayMessages(bool newAnnounceGrayMessages);
+    bool announceGrayMessages();
+    void setAnnounceGrayMessages(bool newAnnounceGrayMessages);
 
-    static bool recordGrayMessages();
-    static void setRecordGrayMessages(bool newRecordGrayMessages);
+    bool recordGrayMessages();
+    void setRecordGrayMessages(bool newRecordGrayMessages);
 
-    static QDir logDir();
-    static void setLogDir(const QDir &newLogDir);
+    QDir logDir();
+    void setLogDir(const QDir &newLogDir);
 
-    static bool initialize();
+    bool initialize();
 
-    static void recordLog(LogDetails details);
+    void recordLog(LogDetails details);
 
 signals:
 
 public slots:
 
 private:
-    static QDir m_logDir;
-    static QDir todayLogDir;
-    static QFile logFile;
-    static QTextStream logStream;
-    static bool m_alwaysPrintToConsole;
-    static bool m_announceGrayMessages;
-    static bool m_recordGrayMessages;
+    Logger(QObject *parent = nullptr);
+    Logger(const Logger&) = delete;
+    Logger& operator=(const Logger&) = delete;
+
+    QDir m_logDir;
+    QDir todayLogDir;
+    QFile logFile;
+    QTextStream logStream;
+    bool m_alwaysPrintToConsole {false};
+    bool m_announceGrayMessages {false};
+    bool m_recordGrayMessages {false};
 
 };
 

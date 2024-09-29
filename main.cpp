@@ -5,6 +5,7 @@
 #include "logger.h"
 #include "bingx.h"
 #include "manager.h"
+#include "ta_common.h"
 
 int main(int argc, char *argv[])
 {
@@ -20,9 +21,10 @@ int main(int argc, char *argv[])
         &app,
         []() { QCoreApplication::exit(-1); },
         Qt::QueuedConnection);
-    engine.loadFromModule("appCTS", "Main");
+    engine.loadFromModule("appCTS_qml", "Main");
 
     Logger::initialize();
+    TA_Initialize();
 
 
     // QNetworkAccessManager networkAccessManager;
@@ -95,5 +97,7 @@ int main(int argc, char *argv[])
     auto brokerAccount = userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
     brokerAccount->spotMarketManager()->setSwitchThreshold(0.2);
 
-    return app.exec();
+    auto result = app.exec();
+    TA_Shutdown();
+    return result;
 }

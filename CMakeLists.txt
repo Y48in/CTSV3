@@ -6,17 +6,19 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Quick WebSockets Network)
+find_package(ZLIB REQUIRED)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
 add_subdirectory(Log)
+add_subdirectory(ta-lib)
 
 qt_add_executable(appCTS
     main.cpp
 )
 
 qt_add_qml_module(appCTS
-    URI appCTS
+    URI appCTS_qml
     VERSION 1.0
     QML_FILES Main.qml
     SOURCES bingx.h bingx.cpp
@@ -87,6 +89,8 @@ target_link_libraries(appCTS
     PRIVATE Qt::Network
     PRIVATE Qt::WebSockets
     PRIVATE Log
+    PRIVATE ZLIB::ZLIB
+    PRIVATE TA-Lib
 )
 
 include(GNUInstallDirs)

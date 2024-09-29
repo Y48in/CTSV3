@@ -1,17 +1,10 @@
 #include "logger.h"
 
-QDir Logger::m_logDir {};
-QDir Logger::todayLogDir {};
-QFile Logger::logFile {};
-QTextStream Logger::logStream {};
-bool Logger::m_alwaysPrintToConsole {};
-bool Logger::m_announceGrayMessages {};
-bool Logger::m_recordGrayMessages {};
-
 Logger::Logger(QObject *parent)
     : QObject{parent}
 {
     qRegisterMetaType<Logger::LogDetails>("Logger::LogDetails");
+    initialize();
 }
 
 bool Logger::announceGrayMessages()
@@ -48,9 +41,6 @@ bool Logger::initialize()
 {
     m_logDir.setPath("Log");
     logStream.setDevice(&logFile);
-    m_alwaysPrintToConsole = true;
-    m_announceGrayMessages = false;
-    m_recordGrayMessages = false;
     if(!m_logDir.mkpath("."))
     {
         recordLog(LogDetails("Logger", LogSeverity::Yellow, LogCategory::Infrastructural, QStringLiteral("Cannot create directory path %1").arg(m_logDir.path())));

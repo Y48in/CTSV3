@@ -15,24 +15,27 @@ public:
     MarketStatus::MarketStatusEnum marketStatus() const;
     void setMarketStatus(const MarketStatus::MarketStatusEnum &newMarketStatus);
 
-    quint32 priority() const;
-    void setPriority(quint32 newPriority);
-
     ReliableDouble profitabilityIndex() const;
     void setProfitabilityIndex(const ReliableDouble &newProfitabilityIndex);
 
     void finish();
 
+    void buyAsset(double investableBalanceRateToUse);
+    void sellAsset(double availableAssetBalanceRateToSell);
+
+    bool investOpportunityOpen() const;
+    void setInvestOpportunityOpen(bool newInvestOpportunityOpen);
+
 signals:
-    void priorityChanged(quint32 oldPriority, quint32 newPriority);
+    void investOpportunityOpenChanged(bool newInvestOpportunityOpen);
     void profitabilityIndexChanged(ReliableDouble oldProfitabilityIndex, ReliableDouble newProfitabilityIndex);
     void planFinished();
-    void buyAsset(double investableBalanceRateToUse); // 0.0-1.0 range. 1 buys base asset as much as investable balance allows
-    void sellAsset(double availableAssetBalanceRateToSell); // 0.0-1.0 range. 1 sells all available balance
+    void buyAssetSignal(double investableBalanceRateToUse); // 0.0-1.0 range. 1 buys base asset as much as investable balance allows
+    void sellAssetSignal(double availableAssetBalanceRateToSell); // 0.0-1.0 range. 1 sells all available balance
 
 private:
     MarketStatus::MarketStatusEnum m_marketStatus;
-    quint32 m_priority {1};
+    bool m_investOpportunityOpen {false};
     ReliableDouble m_profitabilityIndex;
 };
 

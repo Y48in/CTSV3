@@ -1,5 +1,5 @@
 #include "qcompressor.h"
-#include <QtZlib/zlib.h>
+#include "zlib.h"
 
 QCompressor::QCompressor()
 {

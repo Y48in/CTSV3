@@ -9,10 +9,10 @@ WaveStrategy::WaveStrategy(QObject *parent)
     });
     QObject::connect(this, &WaveStrategy::newPrice, this, &WaveStrategy::onNewPrice);
 
-    lastEvaluation.priority = 2;
-    lastEvaluation.marketStatus = MarketStatus::Standstill;
-    lastEvaluation.profitabilityIndex = 0;
-    lastEvaluation.investOpportunityOpen = false;
+    // lastEvaluation.priority = 2;
+    // lastEvaluation.marketStatus = MarketStatus::Standstill;
+    // lastEvaluation.profitabilityIndex = 0;
+    // lastEvaluation.investOpportunityOpen = false;
 
     sDeleteExpiredTicksTimer.setInterval(1000);
     QObject::connect(&sDeleteExpiredTicksTimer, &QTimer::timeout, this, [&]() {
