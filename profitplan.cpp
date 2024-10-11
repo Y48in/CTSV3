@@ -33,14 +33,22 @@ void ProfitPlan::finish()
     emit planFinished();
 }
 
-void ProfitPlan::buyAsset(double investableBalanceRateToUse)
+void ProfitPlan::invest(double investableBalanceRateToUse)
 {
-    emit buyAssetSignal(investableBalanceRateToUse);
+    investableBalanceRateToUse = std::min(investableBalanceRateToUse, 1.0 - m_currentTotalInvestment);
+    if(qFuzzyCompare(investableBalanceRateToUse, 0) || investableBalanceRateToUse <= 0)
+        return;
+    m_currentTotalInvestment += investableBalanceRateToUse;
+    emit investSignal(investableBalanceRateToUse);
 }
 
-void ProfitPlan::sellAsset(double availableAssetBalanceRateToSell)
+void ProfitPlan::pullOut(double availableAssetBalanceRateToSell)
 {
-    emit sellAssetSignal(availableAssetBalanceRateToSell);
+    availableAssetBalanceRateToSell = std::min(availableAssetBalanceRateToSell, m_currentTotalInvestment - 0);
+    if(qFuzzyCompare(availableAssetBalanceRateToSell, 0) || availableAssetBalanceRateToSell <= 0)
+        return;
+    m_currentTotalInvestment -= availableAssetBalanceRateToSell;
+    emit pullOutSignal(availableAssetBalanceRateToSell);
 }
 
 bool ProfitPlan::investOpportunityOpen() const
@@ -54,4 +62,9 @@ void ProfitPlan::setInvestOpportunityOpen(bool newInvestOpportunityOpen)
         return;
     m_investOpportunityOpen = newInvestOpportunityOpen;
     emit investOpportunityOpenChanged(m_investOpportunityOpen);
+}
+
+double ProfitPlan::currentTotalInvestment() const
+{
+    return m_currentTotalInvestment;
 }

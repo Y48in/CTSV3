@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QMetaObject>
 #include <QSharedPointer>
+#include <QWeakPointer>
 #include <QSet>
 #include <QMapIterator>
 
@@ -20,11 +21,13 @@ public:
 
     void setPriceTracker(QSharedPointer<PriceTracker> priceTracker);
 
-    void setPriority(StrategyType::StrategyTypeEnum strategy, quint32 priority);
+    void setPriority(StrategyType::StrategyTypeEnum strategy, quint32 newPriority);
 
-    void onMarketPairEvaluationSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
+    void onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
     void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
     void onPriceAdded(const TradingPair &pair);
+
+    // TODO: add priority set functions and upon setting new priority, aside from updating strategyPriorities and strategyPrioritiesReverse, update lowestPriority and investedMarketsCategorizedAndSorted and investableMarketsCategorizedAndSorted and allProfitPlans
 
 signals:
     void createMarketBuyOrder(TradingPair pair, double quoteQuantity);
@@ -38,22 +41,29 @@ private:
     Currency m_referenceCurrency {CurrencyName::USDT};
     double microBalanceRegulatorCoefficient {0.9};
 
+    inline quint32 getCurrentStrategyPriority(StrategyType::StrategyTypeEnum strategy);
     quint32 lowestPriority {1};
     QHash<StrategyType::StrategyTypeEnum, quint32> strategyPriorities;
     QMap<quint32, QSet<StrategyType::StrategyTypeEnum> > strategyPrioritiesReverse;
-    struct ConnectedProfitPlan
+    struct ActiveProfitPlan
     {
-        QSharedPointer<ProfitPlan> profitPlan;
+        StrategyType::StrategyTypeEnum strategy;
         QList<QMetaObject::Connection> connectionHandles;
     };
-    QHash<Currency, QHash<StrategyType::StrategyTypeEnum, ConnectedProfitPlan> > allProfitPlans;
-    QHash<Currency, StrategyType::StrategyTypeEnum> activeProfitPlans;
+    QHash<Currency, QMap<quint32, QHash<StrategyType::StrategyTypeEnum, QSharedPointer<ProfitPlan> > > > allProfitPlans;
+    QHash<Currency, ActiveProfitPlan> activeProfitPlans;
+    // non-stablecoin currencies that are invested in but are without an active strategy upon them
+    QHash<CoinType::CoinTypeEnum, QSet<Currency> > investedOrphanCurrencies;
     QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > investedMarketsCategorizedAndSorted;
     QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > investableMarketsCategorizedAndSorted;
 
+    void connectSignalsAndReturnHandles(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QSharedPointer<ProfitPlan> profitPlan, QList<QMetaObject::Connection> &connectionHandles);
     inline bool attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity);
-    // TODO: fill this
-    QHash<Currency, QSet<Currency> > quoteToTradeableBases;
+    inline void attemptGlobalInvestment(StrategyType::StrategyTypeEnum strategyType, bool investOpportunityOpen, Currency baseCurrency, double rateToUse);
+    bool switchToNextAvailableStrategyUponFinish {false};
+
+    bool ignoreMinisculeAssetBalances {true};
+    double minisculeAssetBalanceValueThreshold {1.0};
 };
 
 #endif // SPOTMARKETMANAGER_H

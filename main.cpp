@@ -95,7 +95,7 @@ int main(int argc, char *argv[])
     BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
     auto brokerAccount = userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
-    brokerAccount->spotMarketManager()->setSwitchThreshold(0.2);
+    // brokerAccount->spotMarketManager()->setSwitchThreshold(0.2);
 
     auto result = app.exec();
     TA_Shutdown();

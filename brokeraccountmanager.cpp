@@ -95,9 +95,10 @@ void BrokerAccountManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeE
     // (new orders are placed via free assets, so no worries. just ordermanager should command all orders at once and orders should track last command and execute it over time)
 
     // for now, invest in spot and market separately. later on we should manage all market wallets at once and move money around them based on some conditions and constraints
+    // TODO: when a strategy arrives, route it to spot/margin/futures based on user config. meaning each strategy-pair comp must have its own destination rules that are set in this class. by default each subscribed strategy should be routed to all markets
     switch (market) {
     case MarketType::Spot:
-        m_spotMarketManager.onMarketPairEvaluationSet(strategyType, pair, profitPlan);
+        m_spotMarketManager.onMarketPairProfitPlanSet(strategyType, pair, profitPlan);
         break;
     default:
         break;
