@@ -8,6 +8,7 @@
 #include <QSet>
 #include <QMapIterator>
 
+#include "logger.h"
 #include "TradingPair.h"
 #include "spotbalancemanager.h"
 #include "StrategyType.h"
@@ -36,6 +37,7 @@ signals:
 private slots:
 
 private:
+    void recordLog(Logger::LogSeverity severity, Logger::LogCategory category, QString message) const;
     QSharedPointer<PriceTracker> m_priceTracker;
     SpotBalanceManager &m_balanceManager;
     Currency m_referenceCurrency {CurrencyName::USDT};
@@ -58,6 +60,7 @@ private:
     QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > investableMarketsCategorizedAndSorted;
 
     void connectSignalsAndReturnHandles(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QSharedPointer<ProfitPlan> profitPlan, QList<QMetaObject::Connection> &connectionHandles);
+    inline void checkAndFillActivePlan(const Currency &baseCurrency, const StrategyType::StrategyTypeEnum &strategyType, const QSharedPointer<ProfitPlan> &profitPlan);
     inline bool attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity);
     inline void attemptGlobalInvestment(StrategyType::StrategyTypeEnum strategyType, bool investOpportunityOpen, Currency baseCurrency, double rateToUse);
     bool switchToNextAvailableStrategyUponFinish {false};

@@ -26,7 +26,7 @@ public:
     bool investOpportunityOpen() const;
     void setInvestOpportunityOpen(bool newInvestOpportunityOpen);
 
-    double currentTotalInvestment() const;
+    double currentTotalInvestmentRate() const;
 
 signals:
     void investOpportunityOpenChanged(bool newInvestOpportunityOpen);
@@ -39,7 +39,7 @@ private:
     MarketStatus::MarketStatusEnum m_marketStatus;
     bool m_investOpportunityOpen {false};
     ReliableDouble m_profitabilityIndex;
-    double m_currentTotalInvestment {0.0};
+    double m_currentTotalInvestmentRate {0.0};
 };
 
 #endif // PROFITPLAN_H

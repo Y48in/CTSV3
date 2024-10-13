@@ -240,8 +240,7 @@ void SpotMarketManager::connectSignalsAndReturnHandles(const Currency &baseCurre
                 {
                     const auto &strategyType = j.key();
                     const auto &profitPlan = j.value();
-                    connectSignalsAndReturnHandles(baseCurrency, strategyType, profitPlan, activeProfitPlans[baseCurrency].connectionHandles);
-                    activeProfitPlans[baseCurrency].strategy = strategyType;
+                    checkAndFillActivePlan(baseCurrency, strategyType, profitPlan);
                     return;
                 }
             }
@@ -268,11 +267,7 @@ void SpotMarketManager::connectSignalsAndReturnHandles(const Currency &baseCurre
                     const auto &profitabilityIndex = j.key();
                     const auto &currencies = j.value();
                     if(!attemptInvestment(currencies, baseCurrency, availableBase))
-                    {
-                        if(!qFuzzyCompare(availableBase, 0))
-                            emit createMarketSellOrder(TradingPair {baseCurrency, m_referenceCurrency}, availableAssetBalanceRateToSell * availableBase);
                         return;
-                    }
                 } while (j != jBegin);
             }
         }
@@ -281,15 +276,8 @@ void SpotMarketManager::connectSignalsAndReturnHandles(const Currency &baseCurre
     }));
 }
 
-void SpotMarketManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan)
+void SpotMarketManager::checkAndFillActivePlan(const Currency &baseCurrency, const StrategyType::StrategyTypeEnum &strategyType, const QSharedPointer<ProfitPlan> &profitPlan)
 {
-    if(profitPlan->marketStatus() != MarketStatus::Rising)
-        return;
-    // only use stablecoin evaluations for sorting
-    if(pair.quoteCurrency.type != CoinType::StableCoin)
-        return;
-
-    const auto &baseCurrency = pair.baseCurrency;
     const auto &profitPlanMarketStatus = profitPlan->marketStatus();
     quint32 newStrategyPriority = getCurrentStrategyPriority(strategyType);
 
@@ -340,6 +328,20 @@ void SpotMarketManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum
         connectSignalsAndReturnHandles(baseCurrency, strategyType, profitPlan, connectionHandles);
         activeProfitPlans[baseCurrency].strategy = strategyType;
     }
+}
+
+void SpotMarketManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan)
+{
+    if(profitPlan->marketStatus() != MarketStatus::Rising)
+        return;
+    // only use stablecoin evaluations for sorting
+    if(pair.quoteCurrency.type != CoinType::StableCoin)
+        return;
+
+    const auto &baseCurrency = pair.baseCurrency;
+    const auto &profitPlanMarketStatus = profitPlan->marketStatus();
+    quint32 newStrategyPriority = getCurrentStrategyPriority(strategyType);
+
     if(!allProfitPlans[baseCurrency][newStrategyPriority].contains(strategyType))
     {
         allProfitPlans[baseCurrency][newStrategyPriority][strategyType] = profitPlan;
@@ -351,6 +353,7 @@ void SpotMarketManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum
                     allProfitPlans[baseCurrency].remove(strategyPriority);
             });
         });
+        checkAndFillActivePlan(baseCurrency, strategyType, profitPlan);
     }
 }
 
@@ -358,6 +361,26 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
 {
     if(changedCurrency.type == CoinType::StableCoin)
     {
+        if(ignoreMinisculeAssetBalances)
+        {
+            if(changedCurrency == m_referenceCurrency)
+            {
+                if(newQuantity < minisculeAssetBalanceValueThreshold)
+                    return;
+            }
+            else
+            {
+                if(!m_priceTracker->hasPrice(TradingPair {changedCurrency, m_referenceCurrency}))
+                {
+                    recordLog(Logger::Yellow, Logger::Informational, QStringLiteral("Ignored new quantity of %1 for currency %2 because ignoreMinisculeAssetBalances is enabled and this currency does not have a reference coin price").arg(newQuantity).arg(changedCurrency.nameString));
+                    return;
+                }
+                double price = m_priceTracker->price(TradingPair {changedCurrency, m_referenceCurrency});
+                double value = price * newQuantity;
+                if(value < minisculeAssetBalanceValueThreshold)
+                    return;
+            }
+        }
         // invest it starting from highest priority and highest profitabilityIndex, as much as the limit for each base currency and its active profitPlan's currentTotalInvestment rate allows
         for(auto i = investableMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin(), end = investableMarketsCategorizedAndSorted[MarketStatus::Rising].cend(); i != end; ++i)
         {
@@ -467,6 +490,16 @@ void SpotMarketManager::onPriceAdded(const TradingPair &pair)
     onBalanceAvailableChanged(pair.quoteCurrency, availableQuoteQuantity);
 }
 
+void SpotMarketManager::recordLog(Logger::LogSeverity severity, Logger::LogCategory category, QString message) const
+{
+    Logger::recordLog(Logger::LogDetails {
+        "spotMarketManager",
+        severity,
+        category,
+        message
+    });
+}
+
 bool SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity)
 {
     auto invest = [&](const Currency &baseCurrency, double amount) -> bool {
@@ -480,6 +513,15 @@ bool SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, 
     };
     for(const auto &baseCurrency : std::as_const(baseCurrencies))
     {
+        if(!activeProfitPlans.contains(baseCurrency))
+        {
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Bug: activeProfitPlan doesn't contain base currency %1 upon calling attemptInvestment").arg(baseCurrency.nameString));
+            continue;
+        }
+        auto activeStrategy = activeProfitPlans[baseCurrency].strategy;
+        auto currentActiveStrategyPriority = getCurrentStrategyPriority(activeStrategy);
+        const auto &activeProfitPlan = allProfitPlans[baseCurrency][currentActiveStrategyPriority][activeStrategy];
+        double currentTotalInvestedRateByProfitPlan = activeProfitPlan->currentTotalInvestmentRate();
         if(m_balanceManager.isInvestLimited(baseCurrency))
         {
             double investLimit = m_balanceManager.investLimit(quoteCurrency, baseCurrency);
@@ -489,11 +531,10 @@ bool SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, 
             double investedAmount = m_balanceManager.investedQuantity(baseCurrency) * m_priceTracker->price(refPair);
             if(investedAmount > microBalanceRegulatorCoefficient * investLimit)
                 continue;
-            // TODO: change ONLY THIS permittable value to also be multiplied by active profitplan's currentTotalInvestment
-            double permittableQuoteInvest;
-            permittableQuoteInvest = investLimit - investedAmount;
+            double permittableQuoteInvest = investLimit - investedAmount;
+            permittableQuoteInvest *= currentTotalInvestedRateByProfitPlan;
             if(permittableQuoteInvest <= 0)
-                return false;
+                return true;
             if(quoteQuantity > permittableQuoteInvest)
             {
                 if(!invest(baseCurrency, permittableQuoteInvest))
@@ -509,9 +550,20 @@ bool SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, 
         }
         else
         {
-            invest(baseCurrency, quoteQuantity);
-            quoteQuantity = 0;
-            return false;
+            double permittableQuoteInvest = quoteQuantity;
+            permittableQuoteInvest *= currentTotalInvestedRateByProfitPlan;
+            if(quoteQuantity > permittableQuoteInvest)
+            {
+                if(!invest(baseCurrency, permittableQuoteInvest))
+                    return false;
+                quoteQuantity -= permittableQuoteInvest;
+            }
+            else
+            {
+                invest(baseCurrency, quoteQuantity);
+                quoteQuantity = 0;
+                return false;
+            }
         }
     }
     return true;

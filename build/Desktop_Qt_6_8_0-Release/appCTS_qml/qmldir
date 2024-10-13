@@ -1,0 +1,5 @@
+module appCTS_qml
+typeinfo appCTS.qmltypes
+prefer :/qt/qml/appCTS_qml/
+Main 1.0 Main.qml
+

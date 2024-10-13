@@ -85,9 +85,9 @@ set_target_properties(appCTS PROPERTIES
 )
 
 target_link_libraries(appCTS
-    PRIVATE Qt::Quick
-    PRIVATE Qt::Network
-    PRIVATE Qt::WebSockets
+    PRIVATE Qt6::Quick
+    PRIVATE Qt6::Network
+    PRIVATE Qt6::WebSockets
     PRIVATE Log
     PRIVATE ZLIB::ZLIB
     PRIVATE TA-Lib
