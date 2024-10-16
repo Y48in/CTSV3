@@ -1,6 +1,0 @@
-<RCC>
-  <qresource prefix="/">
-    <file alias="/qt/qml/appCTS_qml">/home/yasin/Files/Personal/CTS_New_Approach/CTSV3/build/Desktop_Qt_6_8_0-Release/appCTS_qml</file>
-
-  </qresource>
-</RCC>
