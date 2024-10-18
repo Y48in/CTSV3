@@ -22,13 +22,15 @@ public:
 
     void setPriceTracker(QSharedPointer<PriceTracker> priceTracker);
 
+    // priority set function. upon setting new priority, aside from updating strategyPriorities and strategyPrioritiesReverse, update lowestPriority and investedMarketsCategorizedAndSorted and investableMarketsCategorizedAndSorted and allProfitPlans
+    inline void applyPriorityChanges(StrategyType::StrategyTypeEnum strategy, quint32 newPriority);
     void setPriority(StrategyType::StrategyTypeEnum strategy, quint32 newPriority);
+    void removePriority(StrategyType::StrategyTypeEnum strategy);
 
     void onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
     void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
     void onPriceAdded(const TradingPair &pair);
 
-    // TODO: add priority set functions and upon setting new priority, aside from updating strategyPriorities and strategyPrioritiesReverse, update lowestPriority and investedMarketsCategorizedAndSorted and investableMarketsCategorizedAndSorted and allProfitPlans
 
 signals:
     void createMarketBuyOrder(TradingPair pair, double quoteQuantity);
@@ -44,7 +46,6 @@ private:
     double microBalanceRegulatorCoefficient {0.9};
 
     inline quint32 getCurrentStrategyPriority(StrategyType::StrategyTypeEnum strategy);
-    quint32 lowestPriority {1};
     QHash<StrategyType::StrategyTypeEnum, quint32> strategyPriorities;
     QMap<quint32, QSet<StrategyType::StrategyTypeEnum> > strategyPrioritiesReverse;
     struct ActiveProfitPlan

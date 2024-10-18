@@ -71,6 +71,8 @@ qt_add_qml_module(appCTS
     SOURCES pricetracker.h pricetracker.cpp
     SOURCES IPriceModule.h
     SOURCES profitplan.h profitplan.cpp
+    SOURCES channelstrategy.h channelstrategy.cpp
+    SOURCES PriceTick.h
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

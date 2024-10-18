@@ -32,9 +32,9 @@ void SpotMarketManager::setPriority(StrategyType::StrategyTypeEnum strategy, qui
         oldPriority = strategyPriorities[strategy];
         if(oldPriority == newPriority)
             return;
-        strategyPrioritiesReverse[newPriority].remove(strategy);
-        if(strategyPrioritiesReverse[newPriority].isEmpty())
-            strategyPrioritiesReverse.remove(newPriority);
+        strategyPrioritiesReverse[oldPriority].remove(strategy);
+        if(strategyPrioritiesReverse[oldPriority].isEmpty())
+            strategyPrioritiesReverse.remove(oldPriority);
     }
     strategyPriorities[strategy] = newPriority;
     strategyPrioritiesReverse[newPriority].insert(strategy);
@@ -100,7 +100,134 @@ void SpotMarketManager::setPriority(StrategyType::StrategyTypeEnum strategy, qui
     auto newLowestPriority = strategyPrioritiesReverse.isEmpty() ? 1 : strategyPrioritiesReverse.lastKey()+1;
     if(oldLowestPriority != newLowestPriority)
     {
-        // if lowestPriority is updated, move all pairs that are present but dont have a strategyPriority assigned to them to the highest priority available after the last assigned one
+        // if lowestPriority is updated, move all pairs that are present but dont have a strategyPriority assigned to them to the lowest priority available after the last assigned one
+        QHash<Currency, QMap<quint32, QHash<StrategyType::StrategyTypeEnum, QSharedPointer<ProfitPlan> > > > plansToRelocate;
+        for(auto i = allProfitPlans.cbegin(), end = allProfitPlans.cend(); i != end; ++i)
+        {
+            const auto &baseCurrency = i.key();
+            const auto &sortedMap = i.value();
+            if(sortedMap.contains(oldLowestPriority))
+            {
+                for(auto j = sortedMap[oldLowestPriority].cbegin(), jEnd = sortedMap[oldLowestPriority].cend(); j != jEnd; ++j)
+                {
+                    const auto &strategyType = j.key();
+                    if(strategyPriorities.contains(strategyType))
+                        continue;
+                    const auto &profitPlan = j.value();
+                    plansToRelocate[baseCurrency][oldLowestPriority].insert(strategyType, profitPlan);
+                }
+            }
+        }
+        for(auto i = plansToRelocate.cbegin(), end = plansToRelocate.cend(); i != end; ++i)
+        {
+            const auto &baseCurrency = i.key();
+            const auto &sortedMap = i.value();
+            for(auto j = sortedMap.cbegin(), jEnd = sortedMap.cend(); j != jEnd; ++j)
+            {
+                const auto &priority = j.key();
+                const auto &strategyHash = j.value();
+                for(auto k = strategyHash.cbegin(), kEnd = strategyHash.cend(); k != kEnd; ++k)
+                {
+                    const auto &strategyType = k.key();
+                    const auto &profitPlan = k.value();
+                    allProfitPlans[baseCurrency][priority].remove(strategyType);
+                    if(allProfitPlans[baseCurrency][priority].isEmpty())
+                        allProfitPlans[baseCurrency].remove(priority);
+                    allProfitPlans[baseCurrency][newLowestPriority].insert(strategyType, profitPlan);
+                    auto updateSortedHash = [&](QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > &sortedHash) {
+                        if(!sortedHash[MarketStatus::Rising].contains(priority) || !sortedHash[MarketStatus::Rising][priority].contains(profitPlan->profitabilityIndex()) || !sortedHash[MarketStatus::Rising][priority][profitPlan->profitabilityIndex()].contains(baseCurrency))
+                            return;
+                        sortedHash[MarketStatus::Rising][priority][profitPlan->profitabilityIndex()].remove(baseCurrency);
+                        if(sortedHash[MarketStatus::Rising][priority][profitPlan->profitabilityIndex()].isEmpty())
+                        {
+                            sortedHash[MarketStatus::Rising][priority].remove(profitPlan->profitabilityIndex());
+                            if(sortedHash[MarketStatus::Rising][priority].isEmpty())
+                                sortedHash[MarketStatus::Rising].remove(priority);
+                        }
+                        sortedHash[MarketStatus::Rising][newLowestPriority][profitPlan->profitabilityIndex()].insert(baseCurrency);
+                    };
+                    // these ifs are here to remove cases that we know would never happen, to improve performance
+                    if(profitPlan->investOpportunityOpen())
+                        updateSortedHash(investableMarketsCategorizedAndSorted);
+                    updateSortedHash(investedMarketsCategorizedAndSorted);
+                }
+            }
+        }
+    }
+}
+
+void SpotMarketManager::removePriority(StrategyType::StrategyTypeEnum strategy)
+{
+    if(!strategyPriorities.contains(strategy))
+        return;
+    quint32 oldLowestPriority = strategyPrioritiesReverse.lastKey()+1;
+    quint32 oldPriority = strategyPriorities[strategy];
+    strategyPriorities.remove(strategy);
+    strategyPrioritiesReverse[oldPriority].remove(strategy);
+    if(strategyPrioritiesReverse[oldPriority].isEmpty())
+        strategyPrioritiesReverse.remove(oldPriority);
+
+    auto newLowestPriority = strategyPrioritiesReverse.isEmpty() ? 1 : strategyPrioritiesReverse.lastKey()+1;
+    QHash<Currency, QMap<quint32, QHash<StrategyType::StrategyTypeEnum, QSharedPointer<ProfitPlan> > > > plansToRelocate;
+    for(auto i = allProfitPlans.cbegin(), end = allProfitPlans.cend(); i != end; ++i)
+    {
+        const auto &baseCurrency = i.key();
+        const auto &sortedMap = i.value();
+        for(auto j = sortedMap.cbegin(), jEnd = sortedMap.cend(); j != jEnd; ++j)
+        {
+            const auto &priority = j.key();
+            if(priority != oldPriority)
+                continue;
+            const auto &strategyHash = j.value();
+            for(auto k = strategyHash.cbegin(), kEnd = strategyHash.cend(); k != kEnd; ++k)
+            {
+                const auto &strategyType = k.key();
+                if(strategyType != strategy)
+                    continue;
+                const auto &profitPlan = k.value();
+                plansToRelocate[baseCurrency][priority].insert(strategyType, profitPlan);
+            }
+        }
+    }
+    for(auto i = plansToRelocate.cbegin(), end = plansToRelocate.cend(); i != end; ++i)
+    {
+        const auto &baseCurrency = i.key();
+        const auto &sortedMap = i.value();
+        for(auto j = sortedMap.cbegin(), jEnd = sortedMap.cend(); j != jEnd; ++j)
+        {
+            const auto &priority = j.key();
+            const auto &strategyHash = j.value();
+            for(auto k = strategyHash.cbegin(), kEnd = strategyHash.cend(); k != kEnd; ++k)
+            {
+                const auto &strategyType = k.key();
+                const auto &profitPlan = k.value();
+                allProfitPlans[baseCurrency][priority].remove(strategyType);
+                if(allProfitPlans[baseCurrency][priority].isEmpty())
+                    allProfitPlans[baseCurrency].remove(priority);
+                allProfitPlans[baseCurrency][newLowestPriority].insert(strategyType, profitPlan);
+                auto updateSortedHash = [&](QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > &sortedHash) {
+                    if(!sortedHash[MarketStatus::Rising].contains(priority) || !sortedHash[MarketStatus::Rising][priority].contains(profitPlan->profitabilityIndex()) || !sortedHash[MarketStatus::Rising][priority][profitPlan->profitabilityIndex()].contains(baseCurrency))
+                        return;
+                    sortedHash[MarketStatus::Rising][priority][profitPlan->profitabilityIndex()].remove(baseCurrency);
+                    if(sortedHash[MarketStatus::Rising][priority][profitPlan->profitabilityIndex()].isEmpty())
+                    {
+                        sortedHash[MarketStatus::Rising][priority].remove(profitPlan->profitabilityIndex());
+                        if(sortedHash[MarketStatus::Rising][priority].isEmpty())
+                            sortedHash[MarketStatus::Rising].remove(priority);
+                    }
+                    sortedHash[MarketStatus::Rising][newLowestPriority][profitPlan->profitabilityIndex()].insert(baseCurrency);
+                };
+                // these ifs are here to remove cases that we know would never happen, to improve performance
+                if(profitPlan->investOpportunityOpen())
+                    updateSortedHash(investableMarketsCategorizedAndSorted);
+                updateSortedHash(investedMarketsCategorizedAndSorted);
+            }
+        }
+    }
+
+    if(oldLowestPriority != newLowestPriority)
+    {
+        // if lowestPriority is updated, move all pairs that are present but dont have a strategyPriority assigned to them to the lowest priority available after the last assigned one
         QHash<Currency, QMap<quint32, QHash<StrategyType::StrategyTypeEnum, QSharedPointer<ProfitPlan> > > > plansToRelocate;
         for(auto i = allProfitPlans.cbegin(), end = allProfitPlans.cend(); i != end; ++i)
         {
@@ -161,7 +288,7 @@ quint32 SpotMarketManager::getCurrentStrategyPriority(StrategyType::StrategyType
     if(strategyPriorities.contains(strategy))
         return strategyPriorities[strategy];
     else
-        return lowestPriority;
+        return strategyPrioritiesReverse.isEmpty() ? 1 : strategyPrioritiesReverse.lastKey()+1;
 }
 
 void SpotMarketManager::connectSignalsAndReturnHandles(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QSharedPointer<ProfitPlan> profitPlan, QList<QMetaObject::Connection> &connectionHandles)

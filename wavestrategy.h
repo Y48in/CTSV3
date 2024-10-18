@@ -6,41 +6,17 @@
 #include <QSharedPointer>
 #include <QTimer>
 #include <QElapsedTimer>
-#include <QDateTime>
 #include <QMap>
 #include <QMapIterator>
 #include <QDateTime>
 
 #include "ITradeModule.h"
 #include "strategymodulebase.h"
-
-class PriceTick : public QObject
-{
-    Q_OBJECT
-public:
-    explicit PriceTick(QDateTime registerTime, double price, quint64 id, QObject *parent = nullptr)
-        : QObject{parent}
-        , m_registerTime(registerTime)
-        , m_price{price}
-        , m_id{id}
-    {};
-    QDateTime registerTime() const {return m_registerTime;}
-    double elapsedHour(QDateTime laterTime) const {return m_registerTime.msecsTo(laterTime)/static_cast<double>(1000*60*60);}
-    ReliableDouble price() const {return m_price;}
-    quint64 id() const {return m_id;}
-
-signals:
-
-private:
-    QDateTime m_registerTime;
-    ReliableDouble m_price;
-    quint64 m_id;
-};
+#include "PriceTick.h"
 
 class WaveStrategy : public StrategyModuleBase, public ITradeModule
 {
     Q_OBJECT
-    Q_INTERFACES(StrategyModuleBase)
 public:
     explicit WaveStrategy(QObject *parent = nullptr);
     void setBroker(QSharedPointer<IBroker> broker);

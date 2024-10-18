@@ -19,6 +19,5 @@ signals:
 
 private:
 };
-Q_DECLARE_INTERFACE(StrategyModuleBase, "StrategyModuleBase")
 
 #endif // STRATEGYMODULEBASE_H

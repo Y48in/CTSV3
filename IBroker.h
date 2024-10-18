@@ -23,6 +23,7 @@ public:
     virtual ~IBroker(){}
 
     virtual BrokerType::BrokerTypeEnum brokerType() const = 0;
+    virtual QMap<QDateTime, CandleData> requestCandleData(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QDateTime startTime, QDateTime endTime, quint32 limit) = 0;
 
     // virtual QSet<TradingPair> tradeablePairs(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;
     // virtual double minTradeabeBaseQuantity(const Currency &baseCurrency, const Currency &quoteCurrency) const = 0;
@@ -44,6 +45,5 @@ public slots:
 
     virtual void fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market) = 0;
 };
-Q_DECLARE_INTERFACE(IBroker, "IBroker")
 
 #endif // IBROKER_H

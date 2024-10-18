@@ -41,7 +41,6 @@
 class BingX : public IBroker
 {
     Q_OBJECT
-    Q_INTERFACES(IBroker)
 public:
     explicit BingX(QObject *parent = nullptr);
     BrokerType::BrokerTypeEnum brokerType() const;
