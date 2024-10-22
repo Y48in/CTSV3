@@ -59,9 +59,114 @@ double BingX::pairMaxNotional(const TradingPair &pair)
     return pairInfos[pair].maxNotional;
 }
 
+void BingX::requestLatestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, quint32 limit)
+{
+    requestCandleData(recipientContext, environment, market, candleID, QDateTime(), QDateTime(), limit);
+}
+
+void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QDateTime startTime, QDateTime endTime, quint32 limit)
+{
+    if(!checkAndConsumeGroupLimit(1))
+    {
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7. BUT rate limit reached. Aborted.").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+        return;
+    }
+    auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
+        // indicates a successful response
+        if(statusCode == 200)
+        {
+            recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 received requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+            auto digestObjectRawPtr = dynamic_cast<ICandleHistoryDigest *>(recipientContext);
+            if(!digestObjectRawPtr)
+                return;
+            QJsonObject responseObject = response.object();
+            QJsonArray dataArray = responseObject.value("data").toArray();
+            QMap<QDateTime, CandleData> result;
+            for(const auto &entry : std::as_const(dataArray))
+            {
+                QJsonArray klineArray = entry.toArray();
+                CandleData candleData;
+                for(qsizetype i {0}; i < klineArray.size(); ++i)
+                {
+                    switch (i) {
+                    case 0: candleData.candleOpenTime = QDateTime::fromMSecsSinceEpoch(klineArray[i].toVariant().toLongLong()); break;
+                    case 1: candleData.openPrice = klineArray[i].toVariant().toDouble(); break;
+                    case 2: candleData.highestPrice = klineArray[i].toVariant().toDouble(); break;
+                    case 3: candleData.lowestPrice = klineArray[i].toVariant().toDouble(); break;
+                    case 4: candleData.closePrice = klineArray[i].toVariant().toDouble(); break;
+                    case 5: candleData.baseVolume = klineArray[i].toVariant().toDouble(); break;
+                        // candle close time, not used
+                    case 6: break;
+                    case 7: candleData.quoteVolume = klineArray[i].toVariant().toDouble(); break;
+                    default:
+                        break;
+                    }
+                }
+                result.insert(candleData.candleOpenTime, candleData);
+            }
+            digestObjectRawPtr->candleHistoryDataReceived(result);
+        }
+        else
+        {
+            int errorCode = errorObject.value("code").toVariant().toInt();
+            QString errorDescription = errorObject.value("msg").toVariant().toString();
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 requestCandleData received status %3: request failed with error code %4: %5").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)).arg(statusCode).arg(errorCode).arg(errorDescription));
+        }
+    };
+    QMap<QString, QString> parameters;
+    parameters.insert("symbol", getSymbol(candleID.tradingPair));
+    QString timeFrameString;
+    switch (candleID.timeFrame) {
+    case TimeFrame::Min1: timeFrameString = "1m"; break;
+    case TimeFrame::Min3: timeFrameString = "3m"; break;
+    case TimeFrame::Min5: timeFrameString = "5m"; break;
+    case TimeFrame::Min15: timeFrameString = "15m"; break;
+    case TimeFrame::Min30: timeFrameString = "30m"; break;
+    case TimeFrame::Hour1: timeFrameString = "1h"; break;
+    case TimeFrame::Hour2: timeFrameString = "2h"; break;
+    case TimeFrame::Hour4: timeFrameString = "4h"; break;
+    case TimeFrame::Hour6: timeFrameString = "6h"; break;
+    case TimeFrame::Hour8: timeFrameString = "8h"; break;
+    case TimeFrame::Hour12: timeFrameString = "12h"; break;
+    case TimeFrame::Day1: timeFrameString = "1d"; break;
+    case TimeFrame::Day3: timeFrameString = "3d"; break;
+    case TimeFrame::Week1: timeFrameString = "1w"; break;
+    case TimeFrame::Month1: timeFrameString = "1M"; break;
+    default:
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 with unsupported timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+        return;
+    }
+    parameters.insert("interval", timeFrameString);
+    if(startTime.isValid())
+        parameters.insert("startTime", QStringLiteral("%1").arg(startTime.toMSecsSinceEpoch()));
+    if(endTime.isValid())
+        parameters.insert("endTime", QStringLiteral("%1").arg(endTime.toMSecsSinceEpoch()));
+    if(limit != 0)
+        parameters.insert("limit", QStringLiteral("%1").arg(limit));
+    recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+    prepareAndSendAPIRequest(recipientContext, environment, market, "requestCandleData", "/openApi/spot/v2/market/kline", HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::NONE, responseHandler);
+}
+
 void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<BingXSpotOrder> spotOrder)
 {
-    // recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+    static RateLimit endpointSpecificLimit {1000, 4};
+    if(!endpointSpecificLimit.canUseLimit(1))
+    {
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. BUT endpoint specific rate limit reached. Queuing it for next interval").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+        QTimer::singleShot(endpointSpecificLimit.msecsToReset(), this, [=, this]() {
+            placeSpotOrder(environment, credentials, spotOrder);
+        });
+        return;
+    }
+    endpointSpecificLimit.useLimit(1);
+    if(!checkAndConsumeGroupLimit(3))
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. BUT group rate limit reached. Queuing it for next interval").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+        QTimer::singleShot(groupRateLimits[3]->msecsToReset(), this, [=, this]() {
+            placeSpotOrder(environment, credentials, spotOrder);
+        });
+        return;
+    }
     auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
     auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
         // indicates a successful response
@@ -78,7 +183,7 @@ void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment,
         }
     };
     QMap<QString, QString> parameters;
-    parameters.insert("symbol", pairInfos[spotOrder->pair].symbol);
+    parameters.insert("symbol", getSymbol(spotOrder->pair));
     parameters.insert("side", spotOrder->side == OrderSide::Buy ? "BUY" : "SELL");
     switch (spotOrder->type) {
     case BingXSpotOrderType::Market:
@@ -114,7 +219,7 @@ void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment,
         paramsStringList.append(QStringLiteral("%1:%2").arg(i.key(), i.value()));
     }
     recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. params: %4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID, paramsStringList.join(',')));
-    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, MarketType::Spot, "placeSpotOrder", 0, "/openApi/spot/v1/trade/order", HTTPRequestType::POST, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, MarketType::Spot, "placeSpotOrder", "/openApi/spot/v1/trade/order", HTTPRequestType::POST, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
 }
 
 void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market)
@@ -161,7 +266,7 @@ void BingX::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environme
         }
     };
     QMap<QString, QString> parameters;
-    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Generate ListenKey", 0, "/openApi/user/auth/userDataStream", HTTPRequestType::POST, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Generate ListenKey", "/openApi/user/auth/userDataStream", HTTPRequestType::POST, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
 }
 
 void BingX::extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market)
@@ -188,7 +293,7 @@ void BingX::extendPrivateStreamListenKey(BrokerEnvironment::BrokerEnvironmentEnu
     };
     QMap<QString, QString> parameters;
     parameters.insert("listenKey", listenKey);
-    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Extend ListenKey", 0, "/openApi/user/auth/userDataStream", HTTPRequestType::PUT, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Extend ListenKey", "/openApi/user/auth/userDataStream", HTTPRequestType::PUT, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
 }
 
 void BingX::getPairInfos(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market)
@@ -237,7 +342,7 @@ void BingX::getPairInfos(BrokerEnvironment::BrokerEnvironmentEnum environment, M
         }
     };
     QMap<QString, QString> parameters;
-    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Get Pair Infos", 0, "/openApi/spot/v1/common/symbols", HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::NONE, responseHandler);
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Get Pair Infos", "/openApi/spot/v1/common/symbols", HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::NONE, responseHandler);
 }
 
 void BingX::subscribeTrades(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
@@ -386,7 +491,7 @@ void BingX::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environmen
     };
     QMap<QString, QString> parameters;
     QString apiRequestEndpoint = "/openApi/spot/v1/account/balance";
-    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Fetch All Assets", 0, apiRequestEndpoint, HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "Fetch All Assets", apiRequestEndpoint, HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
 
 }
 
@@ -616,7 +721,7 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
     return managedBrokerAccounts[environment][credentials];
 }
 
-void BingX::prepareAndSendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, quint32 weightCount, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (int, QJsonObject, QJsonDocument)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, quint32 orderRateCount, int timeout)
+void BingX::prepareAndSendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (int, QJsonObject, QJsonDocument)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, quint32 orderRateCount, int timeout)
 {
     QWeakPointer<BrokerAccountDetails> associatedBrokerAccountWeakPtr {associatedBrokerAccount};
     auto auxiliaryResponseHandler = [=, this](QUrl endpointUrl, int statusCode, QJsonObject errorObject, QJsonDocument response, QHash<int, QPair<quint32, quint32> > returnedWeightRateLimits, QHash<int, QPair<quint32, quint32> > returnedOrderRateLimits) {
@@ -627,10 +732,10 @@ void BingX::prepareAndSendAPIRequest(QObject *requester, BrokerEnvironment::Brok
         }
         responseHandler(statusCode, errorObject, response);
     };
-    sendAPIRequest(requester, environment, market, requestDisplayName, weightCount, apiRESTRequestEndpoint, apiRESTHTTPRequestType, apiWebSocketRequestMethod, parameters, requestSecurityType, auxiliaryResponseHandler, associatedBrokerAccount, orderRateCount, timeout);
+    sendAPIRequest(requester, environment, market, requestDisplayName, apiRESTRequestEndpoint, apiRESTHTTPRequestType, apiWebSocketRequestMethod, parameters, requestSecurityType, auxiliaryResponseHandler, associatedBrokerAccount, orderRateCount, timeout);
 }
 
-void BingX::sendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, quint32 weightCount, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (QUrl, int, QJsonObject, QJsonDocument, QHash<int, QPair<quint32, quint32> >, QHash<int, QPair<quint32, quint32> >)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, quint32 orderRateCount, int timeout)
+void BingX::sendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (QUrl, int, QJsonObject, QJsonDocument, QHash<int, QPair<quint32, quint32> >, QHash<int, QPair<quint32, quint32> >)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, quint32 orderRateCount, int timeout)
 {
     QString requestID = fetchUniqueID();
     requestManager.addRequest(requestID, responseHandler, timeout);
@@ -670,6 +775,8 @@ void BingX::sendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironm
     }
     requestUrl.setQuery(urlQuery);
     request.setUrl(requestUrl);
+    // qDebug().nospace().noquote() << urlQuery.toString();
+    // qDebug().nospace().noquote() << requestUrl.path();
     // make async request
     QNetworkReply *reply;
     switch (apiRESTHTTPRequestType) {
@@ -1188,4 +1295,20 @@ void BingX::fillTimeFrameStringToEnumHash()
     timeFrameStringToEnumHash["3day"] = TimeFrame::Day3;
     timeFrameStringToEnumHash["1week"] = TimeFrame::Week1;
     timeFrameStringToEnumHash["1mon"] = TimeFrame::Month1;
+}
+
+bool BingX::checkAndConsumeGroupLimit(quint32 group, quint32 weight)
+{
+    if(!groupRateLimits.contains(group))
+        return false;
+    auto &rateLimitObject = groupRateLimits[group];
+    if(!rateLimitObject->canUseLimit(weight))
+        return false;
+    rateLimitObject->useLimit(weight);
+    return true;
+}
+
+QString BingX::getSymbol(const TradingPair &pair)
+{
+    return pairInfos.contains(pair) ? pairInfos[pair].symbol : QStringLiteral("%1-%2").arg(pair.baseCurrency.nameString, pair.quoteCurrency.nameString);
 }

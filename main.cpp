@@ -59,7 +59,7 @@ int main(int argc, char *argv[])
     // });
 
 
-    // BingX bingx;
+    BingX bingx;
     // BrokerAccountCredentials credentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     // QTimer::singleShot(0, &bingx, [&]() {
     //     bingx.openPrivateStream(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
@@ -72,30 +72,31 @@ int main(int argc, char *argv[])
     //     bingx.subscribeTrades(BrokerEnvironment::MainNet, MarketType::Spot, pair);
     //     bingx.subscribeCandles(BrokerEnvironment::MainNet, MarketType::Spot, CandleID {pair, TimeFrame::Min1});
     // });
+    // QTimer::singleShot(0, &bingx, [&]() {
+    //     bingx.fetchAllBalances(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
+    // });
 
     // QTimer::singleShot(0, &bingx, [&]() {
     //     bingx.getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
     // });
 
-    // BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     // QTimer::singleShot(0, &bingx, [&]() {
-    //     bingx.fetchAllBalances(BrokerEnvironment::MainNet, brokerAccountCredentials, MarketType::Spot);
+    //     bingx.requestLatestCandleData(static_cast<QObject *>(&bingx), QWeakPointer<ICandleHistoryDigest>(), BrokerEnvironment::MainNet, MarketType::Spot, CandleID {TradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}}, TimeFrame::Min1}, 1000);
     // });
 
 
     QSharedPointer<Manager> manager {new Manager};
     TradingPair tradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
-    manager->enableStrategy(StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
-    UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
-    manager->addUserAccount(userAccountCredentials);
-    auto userAccount = manager->userAccount(userAccountCredentials);
-    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Wave, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
+    // UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
+    // manager->addUserAccount(userAccountCredentials);
+    // auto userAccount = manager->userAccount(userAccountCredentials);
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
-    BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
-    userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
-    auto brokerAccount = userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
-    // brokerAccount->spotMarketManager()->setSwitchThreshold(0.2);
+    // BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
+    // userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
+    // auto brokerAccount = userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
 
     auto result = app.exec();
     TA_Shutdown();

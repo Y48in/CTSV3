@@ -20,6 +20,9 @@ class WaveStrategy : public StrategyModuleBase, public ITradeModule
 public:
     explicit WaveStrategy(QObject *parent = nullptr);
     void setBroker(QSharedPointer<IBroker> broker);
+    void setEnvironment(BrokerEnvironment::BrokerEnvironmentEnum environment);
+    void setMarket(MarketType::MarketTypeEnum market);
+    void setPair(TradingPair pair);
 
     int priceUpdateIntervalMS() const;
     double priceImmediateUpdateThreshold() const;
@@ -41,6 +44,9 @@ private slots:
 
 private:
     QSharedPointer<IBroker> m_broker;
+    BrokerEnvironment::BrokerEnvironmentEnum m_environment;
+    MarketType::MarketTypeEnum m_market;
+    TradingPair m_pair;
     // trade level logic
     QDateTime lastPriceUpdateTime;
     QTimer priceUpdateTimer {this};

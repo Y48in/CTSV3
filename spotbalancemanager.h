@@ -34,6 +34,7 @@ public:
 
 signals:
     void balanceAvailableChanged(Currency changedCurrency, double available);
+    void balancesAvailableFetched(QSharedPointer<QHash<Currency, double> > newAvailableQuantities);
 
 public slots:
 

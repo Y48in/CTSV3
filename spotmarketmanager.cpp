@@ -5,10 +5,19 @@ SpotMarketManager::SpotMarketManager(SpotBalanceManager &balanceManager, QObject
     : QObject{parent}
     , m_balanceManager(balanceManager)
 {
-    QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, [&](Currency changedCurrency, double available) {
-        QTimer::singleShot(2000, this, [=, this]() {
-            onBalanceAvailableChanged(changedCurrency, available);
-        });
+    // QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, [&](Currency changedCurrency, double available) {
+    //     QTimer::singleShot(2000, this, [=, this]() {
+    //         onBalanceAvailableChanged(changedCurrency, available);
+    //     });
+    // });
+    QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, &SpotMarketManager::onBalanceAvailableChanged);
+    QObject::connect(&m_balanceManager, &SpotBalanceManager::balancesAvailableFetched, this, [&](QSharedPointer<QHash<Currency, double> > newAvailableQuantities) {
+        for(auto i = newAvailableQuantities->cbegin(), end = newAvailableQuantities->cend(); i != end; ++i)
+        {
+            const auto &currency = i.key();
+            const auto &newAvailableQuantity = i.value();
+            onBalanceAvailableChanged(currency, newAvailableQuantity);
+        }
     });
 }
 

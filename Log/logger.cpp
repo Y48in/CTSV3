@@ -49,7 +49,7 @@ bool Logger::initialize()
     m_logDir.setPath("Log");
     logStream.setDevice(&logFile);
     m_alwaysPrintToConsole = true;
-    m_announceGrayMessages = false;
+    m_announceGrayMessages = true;
     m_recordGrayMessages = false;
     if(!m_logDir.mkpath("."))
     {

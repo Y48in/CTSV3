@@ -25,6 +25,20 @@ void WaveStrategy::setBroker(QSharedPointer<IBroker> broker)
 {
     m_broker = broker;
 }
+void WaveStrategy::setEnvironment(BrokerEnvironment::BrokerEnvironmentEnum environment)
+{
+    m_environment = environment;
+}
+
+void WaveStrategy::setMarket(MarketType::MarketTypeEnum market)
+{
+    m_market = market;
+}
+
+void WaveStrategy::setPair(TradingPair pair)
+{
+    m_pair = pair;
+}
 
 int WaveStrategy::priceUpdateIntervalMS() const
 {

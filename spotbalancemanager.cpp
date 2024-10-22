@@ -153,6 +153,7 @@ void SpotBalanceManager::onBalanceChanged(Currency currency, SpotCurrencyBalance
 
 void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances)
 {
+    QSharedPointer<QHash<Currency, double> > newAvailableQuantities {new QHash<Currency, double> {} };
     QSet<Currency> deletedCurrencies;
     for(auto i = assets.cbegin(), end = assets.cend(); i != end; ++i)
     {
@@ -176,7 +177,8 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
         }
         targetBalance.freeQuantityReportedByExchange = 0;
         targetBalance.blockedQuantityReportedByExchange = 0;
-        emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
+        // emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
+        newAvailableQuantities->insert(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
     }
     for(auto i = balances.cbegin(), end = balances.cend(); i != end; ++i)
     {
@@ -199,6 +201,8 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
         }
         targetBalance.freeQuantityReportedByExchange = balance.free;
         targetBalance.blockedQuantityReportedByExchange = balance.blocked;
-        emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
+        // emit balanceAvailableChanged(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
+        newAvailableQuantities->insert(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
     }
+    emit balancesAvailableFetched(newAvailableQuantities);
 }

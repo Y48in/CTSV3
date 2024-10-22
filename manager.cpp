@@ -1,6 +1,7 @@
 #include "manager.h"
-#include "wavestrategy.h"
 #include <QMetaEnum>
+#include "wavestrategy.h"
+#include "channelstrategy.h"
 
 Manager::Manager(QObject *parent)
     : QObject{parent}
@@ -34,31 +35,83 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         return;
     QSharedPointer<StrategyModuleBase> strategySptr;
 
+    auto genericDeleter = [=, this](auto *obj) {
+        obj->deleteLater();
+        auto tradeRawPtr = dynamic_cast<ITradeModule *>(obj);
+        if(tradeRawPtr)
+        {
+            tradeSubscriptions[broker][environment][market][pair].remove(tradeRawPtr);
+            if(!brokers.contains(broker))
+                return;
+            auto &brokerSptr = brokers[broker];
+            if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+                brokerSptr->unSubscribeTrades(environment, market, pair);
+        }
+        auto candleRawPtr = dynamic_cast<ICandleModule *>(obj);
+        if(candleRawPtr)
+        {
+            auto requiredTimeFrames = candleRawPtr->requiredTimeFrames();
+            for(const auto &timeFrame : std::as_const(requiredTimeFrames))
+            {
+                candleSubscriptions[broker][environment][market][pair][timeFrame].remove(candleRawPtr);
+                if(!brokers.contains(broker))
+                    return;
+                auto &brokerSptr = brokers[broker];
+                if(candleSubscriptions[broker][environment][market][pair][timeFrame].isEmpty())
+                    brokerSptr->unSubscribeCandles(environment, market, CandleID {pair, timeFrame});
+                if(candleSubscriptions[broker][environment][market][pair].isEmpty())
+                    candleSubscriptions[broker][environment][market].remove(pair);
+            }
+        }
+    };
+
+    auto genericInstantiator = [&](auto *obj) {
+        auto tradeRawPtr = dynamic_cast<ITradeModule *>(obj);
+        if(tradeRawPtr)
+        {
+            if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
+                brokerSptr->subscribeTrades(environment, market, pair);
+            tradeSubscriptions[broker][environment][market][pair].insert(tradeRawPtr);
+            // TODO: do this outside of this class or via some other mechanism
+            enableTradeBasedPriceModule(broker, environment, market, pair);
+        }
+        auto candleRawPtr = dynamic_cast<ICandleModule *>(obj);
+        if(candleRawPtr)
+        {
+            auto requiredTimeFrames = candleRawPtr->requiredTimeFrames();
+            for(const auto &timeFrame : std::as_const(requiredTimeFrames))
+            {
+                if(candleSubscriptions[broker][environment][market][pair][timeFrame].isEmpty())
+                    brokerSptr->subscribeCandles(environment, market, CandleID {pair, timeFrame});
+                candleSubscriptions[broker][environment][market][pair][timeFrame].insert(candleRawPtr);
+            }
+        }
+    };
+
     switch (strategyType) {
     case StrategyType::Wave:
     {
         WaveStrategy *waveStrategyRawPtr = new WaveStrategy;
-        QSharedPointer<WaveStrategy> waveStrategySptr {waveStrategyRawPtr, [=, this](WaveStrategy *obj) {
-                                                          obj->deleteLater();
-                                                          tradeSubscriptions[broker][environment][market][pair].remove(obj);
-                                                          if(!brokers.contains(broker))
-                                                              return;
-                                                          auto &brokerSptr = brokers[broker];
-                                                          if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
-                                                              brokerSptr->unSubscribeTrades(environment, market, pair);
-                                                      }};
+        QSharedPointer<WaveStrategy> waveStrategySptr {waveStrategyRawPtr, genericDeleter};
         strategySptr = waveStrategySptr;
-        if(tradeSubscriptions[broker][environment][market][pair].isEmpty())
-            brokerSptr->subscribeTrades(environment, market, pair);
-        tradeSubscriptions[broker][environment][market][pair].insert(waveStrategySptr.get());
-        // TODO: do this outside of this class or via some other mechanism
-        enableTradeBasedPriceModule(broker, environment, market, pair);
+        genericInstantiator(waveStrategyRawPtr);
+    }
+    break;
+    case StrategyType::Channel:
+    {
+        ChannelStrategy *channelStrategyRawPtr = new ChannelStrategy;
+        QSharedPointer<ChannelStrategy> channelStrategySptr {channelStrategyRawPtr, genericDeleter};
+        strategySptr = channelStrategySptr;
+        genericInstantiator(channelStrategyRawPtr);
     }
     break;
     default:
         return;
     }
     strategySptr->setBroker(brokers[broker]);
+    strategySptr->setEnvironment(environment);
+    strategySptr->setMarket(market);
+    strategySptr->setPair(pair);
     activeStrategies[strategyType][broker][environment][market][pair] = strategySptr;
     // add the plug and its connections
     auto &strategyPlugSptr = strategyPlugs[strategyType][broker][environment][market][pair];
@@ -91,42 +144,28 @@ void Manager::removeStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         || !activeStrategies[strategyType][broker][environment].contains(market)
         || !activeStrategies[strategyType][broker][environment][market].contains(pair))
         return;
+    auto eraseHash = [&](auto &hash) {
+        hash[strategyType][broker][environment][market].remove(pair);
+        if(hash[strategyType][broker][environment][market].isEmpty())
+        {
+            hash[strategyType][broker][environment].remove(market);
+            if(hash[strategyType][broker][environment].isEmpty())
+            {
+                hash[strategyType][broker].remove(environment);
+                if(hash[strategyType][broker].isEmpty())
+                {
+                    hash[strategyType].remove(broker);
+                    if(hash[strategyType].isEmpty())
+                    {
+                        hash.remove(strategyType);
+                    }
+                }
+            }
+        }
+    };
     // remove strategy from active strategies and also remove its plug
-    activeStrategies[strategyType][broker][environment][market].remove(pair);
-    if(activeStrategies[strategyType][broker][environment][market].isEmpty())
-    {
-        activeStrategies[strategyType][broker][environment].remove(market);
-        if(activeStrategies[strategyType][broker][environment].isEmpty())
-        {
-            activeStrategies[strategyType][broker].remove(environment);
-            if(activeStrategies[strategyType][broker].isEmpty())
-            {
-                activeStrategies[strategyType].remove(broker);
-                if(activeStrategies[strategyType].isEmpty())
-                {
-                    activeStrategies.remove(strategyType);
-                }
-            }
-        }
-    }
-    // do the same with plug
-    strategyPlugs[strategyType][broker][environment][market].remove(pair);
-    if(strategyPlugs[strategyType][broker][environment][market].isEmpty())
-    {
-        strategyPlugs[strategyType][broker][environment].remove(market);
-        if(strategyPlugs[strategyType][broker][environment].isEmpty())
-        {
-            strategyPlugs[strategyType][broker].remove(environment);
-            if(strategyPlugs[strategyType][broker].isEmpty())
-            {
-                strategyPlugs[strategyType].remove(broker);
-                if(strategyPlugs[strategyType].isEmpty())
-                {
-                    strategyPlugs.remove(strategyType);
-                }
-            }
-        }
-    }
+    eraseHash(activeStrategies);
+    eraseHash(strategyPlugs);
 }
 
 void Manager::addUserAccount(UserAccountCredentials credentials)
@@ -195,10 +234,21 @@ void Manager::initializeBrokers()
     auto connectBrokerSignals = [&](IBroker *broker) {
         const auto brokerType = broker->brokerType();
         QObject::connect(broker, &IBroker::newTrade, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<NewTradeReport> newTradeReport) {
+            if(!tradeSubscriptions[brokerType][environment][market].contains(pair))
+                return;
             const auto &subscribedTradeModules = tradeSubscriptions[brokerType][environment][market][pair];
             for(const auto &tradeModuleRawPtr : std::as_const(subscribedTradeModules))
             {
                 tradeModuleRawPtr->onNewTrade(newTradeReport);
+            }
+        });
+        QObject::connect(broker, &IBroker::newCandle, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QSharedPointer<CandleData> newCandleDataReport) {
+            if(!candleSubscriptions[brokerType][environment][market].contains(candleID.tradingPair) || !candleSubscriptions[brokerType][environment][market][candleID.tradingPair].contains(candleID.timeFrame))
+                return;
+            const auto &subscribedCandleModules = candleSubscriptions[brokerType][environment][market][candleID.tradingPair][candleID.timeFrame];
+            for(const auto &candleModuleRawPtr : std::as_const(subscribedCandleModules))
+            {
+                candleModuleRawPtr->onNewCandle(candleID.timeFrame, newCandleDataReport);
             }
         });
         QObject::connect(broker, &IBroker::spotBalanceChanged, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, SpotCurrencyBalanceStatus balance) {

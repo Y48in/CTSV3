@@ -10,6 +10,7 @@
 #include "BrokerType.h"
 #include "BrokerEnvironment.h"
 #include "IPriceModule.h"
+#include "ICandleModule.h"
 #include "MarketType.h"
 #include "TradingPair.h"
 #include "StrategyType.h"
@@ -50,6 +51,7 @@ private:
 
     QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > brokers;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<ITradeModule *> > > > > tradeSubscriptions;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QHash<TimeFrame::TimeFrameEnum, QSet<ICandleModule *> > > > > > candleSubscriptions;
 
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyModuleBase> > > > > > activeStrategies;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<IPriceModule *> > > > > priceSubscriptions;
