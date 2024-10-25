@@ -16,6 +16,20 @@ public:
     };
     Q_ENUM(BalanceLimitTypeEnum)
 };
-Q_DECLARE_METATYPE(BalanceLimitType::BalanceLimitTypeEnum)
+
+class BalanceLimitApplyType : public QObject
+{
+    Q_OBJECT
+public:
+    BalanceLimitApplyType(QObject *parent=nullptr){}
+    enum BalanceLimitApplyTypeEnum
+    {
+        ApplyOwnLimit,
+        FollowUnspecifiedGlobalLimits,
+        // this will still apply global limits, it just bypasses unspecified limits
+        DoNotApplyLimit
+    };
+    Q_ENUM(BalanceLimitApplyTypeEnum)
+};
 
 #endif // BALANCELIMITTYPE_H

@@ -32,6 +32,21 @@ public:
     void onBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance);
     void onBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances);
 
+    void setApplyLimit(Currency currency, BalanceLimitApplyType::BalanceLimitApplyTypeEnum newApplyLimit);
+    void setLimit(Currency currency, QHash<BalanceLimitType::BalanceLimitTypeEnum, double> newLimits);
+    void removeLimit(Currency currency);
+    void setExemptFromGlobalLimit(Currency currency, bool newExemptFromGlobalLimit);
+    void setExemptFromUnspecifiedAssetsLimit(Currency currency, bool newExemptFromUnspecifiedAssetsLimit);
+    void setGlobalLimit(QHash<BalanceLimitType::BalanceLimitTypeEnum, double> newGlobalLimit);
+    void clearGlobalLimit();
+    void setUseGlobalLimit(bool newUseGlobalLimit);
+    void setUnspecifiedAssetsLimit(QHash<BalanceLimitType::BalanceLimitTypeEnum, double> newUnspecifiedAssetsLimit);
+    void clearUnspecifiedAssetsLimit();
+    void setUseUnspecifiedAssetsLimit(bool newUseUnspecifiedAssetsLimit);
+
+    double totalInitialInvestmentValue() const;
+    void setTotalInitialInvestmentValue(double newTotalInitialInvestmentValue);
+
 signals:
     void balanceAvailableChanged(Currency changedCurrency, double available);
     void balancesAvailableFetched(QSharedPointer<QHash<Currency, double> > newAvailableQuantities);
@@ -43,10 +58,18 @@ private:
     Currency m_referenceCurrency {CurrencyName::USDT};
     struct AssetDetails {
         Balance balance;
+        BalanceLimitApplyType::BalanceLimitApplyTypeEnum limitApplyType {BalanceLimitApplyType::FollowUnspecifiedGlobalLimits};
         QHash<BalanceLimitType::BalanceLimitTypeEnum, double> limits;
+        bool exemptFromGlobalLimit {false};
+        bool exemptFromUnspecifiedAssetsLimit {false};
     };
+    bool m_useGlobalLimit {true};
+    QHash<BalanceLimitType::BalanceLimitTypeEnum, double> m_globalLimit;
+    bool m_useUnspecifiedAssetsLimit {true};
+    QHash<BalanceLimitType::BalanceLimitTypeEnum, double> m_unspecifiedAssetsLimit;
     // total value of all assets, represented in reference currency
-    double m_totalAssetAmount {0};
+    double m_totalAssetValue {0};
+    double m_totalInitialInvestmentValue {0};
     QHash<Currency, AssetDetails> assets;
 };
 

@@ -19,10 +19,6 @@ class WaveStrategy : public StrategyModuleBase, public ITradeModule
     Q_OBJECT
 public:
     explicit WaveStrategy(QObject *parent = nullptr);
-    void setBroker(QSharedPointer<IBroker> broker);
-    void setEnvironment(BrokerEnvironment::BrokerEnvironmentEnum environment);
-    void setMarket(MarketType::MarketTypeEnum market);
-    void setPair(TradingPair pair);
 
     int priceUpdateIntervalMS() const;
     double priceImmediateUpdateThreshold() const;

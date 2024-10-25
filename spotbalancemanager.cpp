@@ -14,7 +14,13 @@ void SpotBalanceManager::setPriceTracker(QSharedPointer<PriceTracker> priceTrack
 bool SpotBalanceManager::isInvestLimited(const Currency &baseCurrency)
 {
     const auto &assetObject = assets[baseCurrency];
-    return !assetObject.limits.isEmpty();
+    if(m_useGlobalLimit && !m_globalLimit.isEmpty() && !assetObject.exemptFromGlobalLimit)
+        return true;
+    switch (assetObject.limitApplyType) {
+    case BalanceLimitApplyType::FollowUnspecifiedGlobalLimits: return m_useUnspecifiedAssetsLimit && !m_unspecifiedAssetsLimit.isEmpty() && !assetObject.exemptFromUnspecifiedAssetsLimit;
+    case BalanceLimitApplyType::ApplyOwnLimit: return !assetObject.limits.isEmpty();
+    default: return false;
+    }
 }
 
 double SpotBalanceManager::investLimit(const Currency &basisQuoteCurrency, const Currency &baseCurrency)
@@ -24,39 +30,58 @@ double SpotBalanceManager::investLimit(const Currency &basisQuoteCurrency, const
     const auto &assetObject = assets[baseCurrency];
     double limitAmount {-1};
     bool initialized {false};
-    for(auto i = assetObject.limits.cbegin(), end = assetObject.limits.cend(); i != end; ++i)
-    {
-        const auto &thisLimitType = i.key();
-        const auto &thisLimitValue = i.value();
-        double thisLimitAmount;
-        switch (thisLimitType) {
-        case BalanceLimitType::RawReferenceAmount:
+    auto applyLimits = [&](const QHash<BalanceLimitType::BalanceLimitTypeEnum, double> &limitsHash) -> bool {
+        for(auto i = limitsHash.cbegin(), end = limitsHash.cend(); i != end; ++i)
         {
-            thisLimitAmount = thisLimitValue;
+            const auto &thisLimitType = i.key();
+            const auto &thisLimitValue = i.value();
+            double thisLimitAmount;
+            switch (thisLimitType) {
+            case BalanceLimitType::RawReferenceAmount:
+            {
+                thisLimitAmount = thisLimitValue;
+            }
+            break;
+            case BalanceLimitType::FractionOfInitialInvestment:
+            {
+                thisLimitAmount = thisLimitValue * m_totalInitialInvestmentValue;
+            }
+            break;
+            case BalanceLimitType::FractionOfTotalAssets:
+            {
+                thisLimitAmount = thisLimitValue * m_totalAssetValue;
+            }
+            break;
+            default:
+                return false;
+            }
+            if(!initialized)
+            {
+                limitAmount = thisLimitAmount;
+                initialized = true;
+            }
+            else
+            {
+                limitAmount = std::min(limitAmount, thisLimitAmount);
+            }
         }
-        break;
-        case BalanceLimitType::FractionOfInitialInvestment:
-        {
-            thisLimitAmount = thisLimitValue * assetObject.balance.initialInvestmentValue;
-        }
-        break;
-        case BalanceLimitType::FractionOfTotalAssets:
-        {
-            thisLimitAmount = thisLimitValue * m_totalAssetAmount;
-        }
-        break;
-        default:
+        return true;
+    };
+    if(m_useGlobalLimit)
+        if(!applyLimits(m_globalLimit))
             return 0;
-        }
-        if(!initialized)
-        {
-            limitAmount = thisLimitAmount;
-            initialized = true;
-        }
-        else
-        {
-            limitAmount = std::min(limitAmount, thisLimitAmount);
-        }
+    switch (assetObject.limitApplyType) {
+    case BalanceLimitApplyType::FollowUnspecifiedGlobalLimits:
+        if(m_useUnspecifiedAssetsLimit)
+            if(!applyLimits(m_unspecifiedAssetsLimit))
+                return 0;
+        break;
+    case BalanceLimitApplyType::ApplyOwnLimit:
+        if(!applyLimits(assetObject.limits))
+            return 0;
+        break;
+    default:
+        break;
     }
     TradingPair pair {basisQuoteCurrency, m_referenceCurrency};
     if(basisQuoteCurrency == m_referenceCurrency)
@@ -115,7 +140,7 @@ void SpotBalanceManager::onNewPrice(const TradingPair &pair, double price)
     {
         const auto &oldPrice = m_priceTracker->price(pair);
         double currentAssetQuantity = assetObject.balance.freeQuantityReportedByExchange + assetObject.balance.blockedQuantityReportedByExchange;
-        m_totalAssetAmount += (price - oldPrice) * currentAssetQuantity;
+        m_totalAssetValue += (price - oldPrice) * currentAssetQuantity;
     }
 }
 
@@ -125,7 +150,7 @@ void SpotBalanceManager::onPriceAdded(const TradingPair &pair)
     if(pair.quoteCurrency == m_referenceCurrency)
     {
         double currentAssetQuantity = assetObject.balance.freeQuantityReportedByExchange + assetObject.balance.blockedQuantityReportedByExchange;
-        m_totalAssetAmount += m_priceTracker->price(pair) * currentAssetQuantity;
+        m_totalAssetValue += m_priceTracker->price(pair) * currentAssetQuantity;
     }
     // TODO: do this via a global limit amount for currencies with unspecified limits, alongside a boolean to not limit this currency market using the global limit
     // assetObject.limits[BalanceLimitType::FractionOfTotalAssets] = 0.5;
@@ -137,14 +162,14 @@ void SpotBalanceManager::onBalanceChanged(Currency currency, SpotCurrencyBalance
     auto &targetBalance = targetAsset.balance;
     if(currency == m_referenceCurrency)
     {
-        m_totalAssetAmount += newBalance.free - targetBalance.freeQuantityReportedByExchange;
-        m_totalAssetAmount += newBalance.blocked - targetBalance.blockedQuantityReportedByExchange;
+        m_totalAssetValue += newBalance.free - targetBalance.freeQuantityReportedByExchange;
+        m_totalAssetValue += newBalance.blocked - targetBalance.blockedQuantityReportedByExchange;
     }
     else if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
     {
         const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
-        m_totalAssetAmount += priceToRef * (newBalance.free - targetBalance.freeQuantityReportedByExchange);
-        m_totalAssetAmount += priceToRef * (newBalance.blocked - targetBalance.blockedQuantityReportedByExchange);
+        m_totalAssetValue += priceToRef * (newBalance.free - targetBalance.freeQuantityReportedByExchange);
+        m_totalAssetValue += priceToRef * (newBalance.blocked - targetBalance.blockedQuantityReportedByExchange);
     }
     targetBalance.freeQuantityReportedByExchange = newBalance.free;
     targetBalance.blockedQuantityReportedByExchange = newBalance.blocked;
@@ -166,14 +191,14 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
         auto &targetBalance = assets[currency].balance;
         if(currency == m_referenceCurrency)
         {
-            m_totalAssetAmount -= targetBalance.freeQuantityReportedByExchange;
-            m_totalAssetAmount -= targetBalance.blockedQuantityReportedByExchange;
+            m_totalAssetValue -= targetBalance.freeQuantityReportedByExchange;
+            m_totalAssetValue -= targetBalance.blockedQuantityReportedByExchange;
         }
         else if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
         {
             const auto &priceToRef = m_priceTracker->price(TradingPair {currency, m_referenceCurrency});
-            m_totalAssetAmount -= priceToRef * targetBalance.freeQuantityReportedByExchange;
-            m_totalAssetAmount -= priceToRef * targetBalance.blockedQuantityReportedByExchange;
+            m_totalAssetValue -= priceToRef * targetBalance.freeQuantityReportedByExchange;
+            m_totalAssetValue -= priceToRef * targetBalance.blockedQuantityReportedByExchange;
         }
         targetBalance.freeQuantityReportedByExchange = 0;
         targetBalance.blockedQuantityReportedByExchange = 0;
@@ -187,8 +212,8 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
         auto &targetBalance = assets[currency].balance;
         if(currency == m_referenceCurrency)
         {
-            m_totalAssetAmount += balance.free - targetBalance.freeQuantityReportedByExchange;
-            m_totalAssetAmount += balance.blocked - targetBalance.blockedQuantityReportedByExchange;
+            m_totalAssetValue += balance.free - targetBalance.freeQuantityReportedByExchange;
+            m_totalAssetValue += balance.blocked - targetBalance.blockedQuantityReportedByExchange;
         }
         else if(m_priceTracker->hasPrice(TradingPair {currency, m_referenceCurrency}))
         {
@@ -196,8 +221,8 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
             // qDebug() << "currency: " << currency.nameString;
             // qDebug() << "balance.free: " << QStringLiteral("%1").arg(balance.free, 0, 'f', 15);
             // qDebug() << "priceToRef: " << priceToRef;
-            m_totalAssetAmount += priceToRef * (balance.free - targetBalance.freeQuantityReportedByExchange);
-            m_totalAssetAmount += priceToRef * (balance.blocked - targetBalance.blockedQuantityReportedByExchange);
+            m_totalAssetValue += priceToRef * (balance.free - targetBalance.freeQuantityReportedByExchange);
+            m_totalAssetValue += priceToRef * (balance.blocked - targetBalance.blockedQuantityReportedByExchange);
         }
         targetBalance.freeQuantityReportedByExchange = balance.free;
         targetBalance.blockedQuantityReportedByExchange = balance.blocked;
@@ -205,4 +230,69 @@ void SpotBalanceManager::onBalancesFetched(QHash<Currency, SpotCurrencyBalanceSt
         newAvailableQuantities->insert(currency, targetBalance.freeQuantityReportedByExchange - targetBalance.pendingWithdraw - targetBalance.thisPendingAsQuote);
     }
     emit balancesAvailableFetched(newAvailableQuantities);
+}
+
+void SpotBalanceManager::setApplyLimit(Currency currency, BalanceLimitApplyType::BalanceLimitApplyTypeEnum newApplyLimit)
+{
+    assets[currency].limitApplyType = newApplyLimit;
+}
+
+void SpotBalanceManager::setLimit(Currency currency, QHash<BalanceLimitType::BalanceLimitTypeEnum, double> newLimits)
+{
+    assets[currency].limits = newLimits;
+}
+
+void SpotBalanceManager::removeLimit(Currency currency)
+{
+    assets[currency].limits.clear();
+}
+
+void SpotBalanceManager::setExemptFromGlobalLimit(Currency currency, bool newExemptFromGlobalLimit)
+{
+    assets[currency].exemptFromGlobalLimit = newExemptFromGlobalLimit;
+}
+
+void SpotBalanceManager::setExemptFromUnspecifiedAssetsLimit(Currency currency, bool newExemptFromUnspecifiedAssetsLimit)
+{
+    assets[currency].exemptFromUnspecifiedAssetsLimit = newExemptFromUnspecifiedAssetsLimit;
+}
+
+void SpotBalanceManager::setGlobalLimit(QHash<BalanceLimitType::BalanceLimitTypeEnum, double> newGlobalLimit)
+{
+    m_globalLimit = newGlobalLimit;
+}
+
+void SpotBalanceManager::clearGlobalLimit()
+{
+    m_globalLimit.clear();
+}
+
+void SpotBalanceManager::setUseGlobalLimit(bool newUseGlobalLimit)
+{
+    m_useGlobalLimit = newUseGlobalLimit;
+}
+
+void SpotBalanceManager::setUnspecifiedAssetsLimit(QHash<BalanceLimitType::BalanceLimitTypeEnum, double> newUnspecifiedAssetsLimit)
+{
+    m_unspecifiedAssetsLimit = newUnspecifiedAssetsLimit;
+}
+
+void SpotBalanceManager::clearUnspecifiedAssetsLimit()
+{
+    m_unspecifiedAssetsLimit.clear();
+}
+
+void SpotBalanceManager::setUseUnspecifiedAssetsLimit(bool newUseUnspecifiedAssetsLimit)
+{
+    m_useUnspecifiedAssetsLimit = newUseUnspecifiedAssetsLimit;
+}
+
+double SpotBalanceManager::totalInitialInvestmentValue() const
+{
+    return m_totalInitialInvestmentValue;
+}
+
+void SpotBalanceManager::setTotalInitialInvestmentValue(double newTotalInitialInvestmentValue)
+{
+    m_totalInitialInvestmentValue = newTotalInitialInvestmentValue;
 }

@@ -4,33 +4,10 @@
 ChannelStrategy::ChannelStrategy(QObject *parent)
     : StrategyModuleBase {parent}
 {
-    // QTimer::singleShot(0, this, [&]() {
-    //     auto timeFrames = requiredTimeFrames();
-    //     for(const auto &timeFrame : std::as_const(timeFrames))
-    //     {
-    //         m_broker->requestLatestCandleData(this, m_environment, m_market, CandleID {m_pair, timeFrame}, 100);
-    //     }
-    // });
-}
-
-void ChannelStrategy::setBroker(QSharedPointer<IBroker> broker)
-{
-    m_broker = broker;
-}
-
-void ChannelStrategy::setEnvironment(BrokerEnvironment::BrokerEnvironmentEnum environment)
-{
-    m_environment = environment;
-}
-
-void ChannelStrategy::setMarket(MarketType::MarketTypeEnum market)
-{
-    m_market = market;
-}
-
-void ChannelStrategy::setPair(TradingPair pair)
-{
-    m_pair = pair;
+    QTimer::singleShot(0, this, &ChannelStrategy::fetchRecentCandles);
+    initialDataFetchTimer.setInterval(30000);
+    QObject::connect(&initialDataFetchTimer, &QTimer::timeout, this, &ChannelStrategy::fetchRecentCandles);
+    initialDataFetchTimer.start();
 }
 
 void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
@@ -60,6 +37,7 @@ void ChannelStrategy::onNewCandle(TimeFrame::TimeFrameEnum timeFrame, QSharedPoi
 
 void ChannelStrategy::candleHistoryDataReceived(QMap<QDateTime, CandleData> data)
 {
+    initialDataFetchTimer.stop();
     // qDebug() << "candleHistoryDataReceived";
     // for(auto i = data.cbegin(), end = data.cend(); i != end; ++i)
     // {
@@ -73,4 +51,13 @@ void ChannelStrategy::candleHistoryDataReceived(QMap<QDateTime, CandleData> data
     //     qDebug() << candleData.baseVolume;
     //     qDebug() << candleData.quoteVolume;
     // }
+}
+
+void ChannelStrategy::fetchRecentCandles()
+{
+    auto timeFrames = requiredTimeFrames();
+    for(const auto &timeFrame : std::as_const(timeFrames))
+    {
+        m_broker->requestLatestCandleData(this, m_environment, m_market, CandleID {m_pair, timeFrame}, 100);
+    }
 }

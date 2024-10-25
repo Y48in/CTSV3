@@ -3,3 +3,23 @@
 StrategyModuleBase::StrategyModuleBase(QObject *parent)
     : QObject{parent}
 {}
+
+void StrategyModuleBase::setBroker(QSharedPointer<IBroker> broker)
+{
+    m_broker = broker;
+}
+
+void StrategyModuleBase::setEnvironment(BrokerEnvironment::BrokerEnvironmentEnum environment)
+{
+    m_environment = environment;
+}
+
+void StrategyModuleBase::setMarket(MarketType::MarketTypeEnum market)
+{
+    m_market = market;
+}
+
+void StrategyModuleBase::setPair(TradingPair pair)
+{
+    m_pair = pair;
+}
