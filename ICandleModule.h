@@ -9,7 +9,7 @@ class ICandleModule
 public:
     virtual ~ICandleModule(){}
 
-    virtual QSet<TimeFrame::TimeFrameEnum> requiredTimeFrames() = 0;
+    virtual QSet<TimeFrame::TimeFrameEnum> requiredCandleSubscriptionTimeFrames() = 0;
     virtual void onNewCandle(TimeFrame::TimeFrameEnum timeFrame, QSharedPointer<CandleData> newCandleDataReport) = 0;
 };
 

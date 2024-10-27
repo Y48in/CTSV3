@@ -24,6 +24,6 @@ public:
         return result;
     }
 };
-Q_DECLARE_METATYPE(BrokerType::BrokerTypeEnum)
+// Q_DECLARE_METATYPE(BrokerType::BrokerTypeEnum)
 
 #endif // BROKERTYPE_H

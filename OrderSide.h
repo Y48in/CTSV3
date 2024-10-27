@@ -13,6 +13,6 @@ public:
     };
     Q_ENUM(OrderSideEnum)
 };
-Q_DECLARE_METATYPE(OrderSide::OrderSideEnum)
+// Q_DECLARE_METATYPE(OrderSide::OrderSideEnum)
 
 #endif // ORDERSIDE_H

@@ -34,7 +34,7 @@ public:
         return result;
     }
 };
-Q_DECLARE_METATYPE(CurrencyName::CurrencyNameEnum)
+// Q_DECLARE_METATYPE(CurrencyName::CurrencyNameEnum)
 
 class CoinType : public QObject
 {
@@ -61,7 +61,7 @@ public:
         }
     }
 };
-Q_DECLARE_METATYPE(CoinType::CoinTypeEnum)
+// Q_DECLARE_METATYPE(CoinType::CoinTypeEnum)
 
 struct Currency
 {

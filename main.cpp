@@ -7,6 +7,37 @@
 #include "manager.h"
 #include "ta_common.h"
 
+#include <QVector>
+#include <ta_libc.h>
+#include <QDebug>
+
+#include <QVector>
+#include <ta_libc.h>
+#include <QDebug>
+#include <QLineF>
+
+// void calculateLinearRegression(const QVector<double> &data, int period) {
+//     // Prepare output for LINEARREG
+//     double *outLinearReg = new double[data.size()];
+//     int outBegIdx = 0;
+//     int outNbElement = 0;
+
+//     // Calculate LINEARREG
+//     auto retCode = TA_STDDEV(0, data.size() - 1, data.constData(), period, 1, &outBegIdx, &outNbElement, outLinearReg);
+//     if (retCode != TA_SUCCESS) {
+//         qWarning() << "TA-Lib LINEARREG calculation failed";
+//     } else {
+//         qDebug() << "Linear regression values:";
+//         for (int i = 0; i < data.size(); ++i) {
+//             qDebug() << outLinearReg[i];
+//         }
+//     }
+
+//     // Clean up
+//     delete[] outLinearReg;
+// }
+
+
 int main(int argc, char *argv[])
 {
     qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
@@ -24,8 +55,11 @@ int main(int argc, char *argv[])
     engine.loadFromModule("appCTS_qml", "Main");
 
     Logger::initialize();
-    TA_Initialize();
-
+    auto retCode = TA_Initialize();
+    if (retCode != TA_SUCCESS) {
+        Logger::recordLog(Logger::LogDetails {"main initialize", Logger::Red, Logger::ProgrammerDebug, QStringLiteral("Failed to initialize TA-lib. return code: %1").arg(retCode)});
+        return -1;
+    }
 
     // QNetworkAccessManager networkAccessManager;
     // QNetworkRequest request;
@@ -59,7 +93,7 @@ int main(int argc, char *argv[])
     // });
 
 
-    BingX bingx;
+    // BingX bingx;
     // BrokerAccountCredentials credentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     // QTimer::singleShot(0, &bingx, [&]() {
     //     bingx.openPrivateStream(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
@@ -85,9 +119,9 @@ int main(int argc, char *argv[])
     // });
 
 
-    QSharedPointer<Manager> manager {new Manager};
-    TradingPair tradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
-    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
+    // QSharedPointer<Manager> manager {new Manager};
+    // TradingPair tradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
+    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
     // UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
     // manager->addUserAccount(userAccountCredentials);
@@ -97,6 +131,11 @@ int main(int argc, char *argv[])
     // BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
     // userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
     // auto brokerAccount = userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
+
+    // QVector<double> prices = {81, 93, 98, 89, 88}; // Example data
+    // int period = prices.size(); // Look-back period for the regression
+    // calculateLinearRegression(prices, period);
+    // return 0;
 
     auto result = app.exec();
     TA_Shutdown();

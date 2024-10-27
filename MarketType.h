@@ -26,6 +26,6 @@ public:
         return result;
     }
 };
-Q_DECLARE_METATYPE(MarketType::MarketTypeEnum)
+// Q_DECLARE_METATYPE(MarketType::MarketTypeEnum)
 
 #endif // MARKETTYPE_H

@@ -614,7 +614,15 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
         {
             insertIntoHashes();
         }
-        // we don't start investing these currencies even if higher priority investable markets exist, because doing so may cause unidentified behaviour upon program startup
+        // TODO: if active profit plan exists, compare current newQuantity to allowed investable, and if difference is more than 10%, invest/sell it
+        // if active profit plan does not exist, only sell it if this broker market pair has an active strategy but no active profit plan, and this quantity's value is more than minisculeAssetBalanceValueThreshold
+        if(activeProfitPlans.contains(changedCurrency))
+        {
+            const auto &activeStrategy = activeProfitPlans[changedCurrency].strategy;
+            auto currentActiveStrategyPriority = getCurrentStrategyPriority(activeStrategy);
+            const auto &activeProfitPlan = allProfitPlans[changedCurrency][currentActiveStrategyPriority][activeStrategy];
+            double currentTotalInvestedRateByProfitPlan = activeProfitPlan->currentTotalInvestmentRate();
+        }
     }
 }
 
@@ -624,16 +632,6 @@ void SpotMarketManager::onPriceAdded(const TradingPair &pair)
     onBalanceAvailableChanged(pair.baseCurrency, availableBaseQuantity);
     double availableQuoteQuantity = m_balanceManager.availableQuantity(pair.quoteCurrency);
     onBalanceAvailableChanged(pair.quoteCurrency, availableQuoteQuantity);
-}
-
-void SpotMarketManager::recordLog(Logger::LogSeverity severity, Logger::LogCategory category, QString message) const
-{
-    Logger::recordLog(Logger::LogDetails {
-        "spotMarketManager",
-        severity,
-        category,
-        message
-    });
 }
 
 bool SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity)

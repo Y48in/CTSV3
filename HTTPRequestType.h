@@ -17,6 +17,6 @@ public:
     };
     Q_ENUM(HTTPRequestTypeEnum)
 };
-Q_DECLARE_METATYPE(HTTPRequestType::HTTPRequestTypeEnum)
+// Q_DECLARE_METATYPE(HTTPRequestType::HTTPRequestTypeEnum)
 
 #endif // HTTPREQUESTTYPE_H

@@ -50,7 +50,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         auto candleRawPtr = dynamic_cast<ICandleModule *>(obj);
         if(candleRawPtr)
         {
-            auto requiredTimeFrames = candleRawPtr->requiredTimeFrames();
+            auto requiredTimeFrames = candleRawPtr->requiredCandleSubscriptionTimeFrames();
             for(const auto &timeFrame : std::as_const(requiredTimeFrames))
             {
                 candleSubscriptions[broker][environment][market][pair][timeFrame].remove(candleRawPtr);
@@ -78,7 +78,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         auto candleRawPtr = dynamic_cast<ICandleModule *>(obj);
         if(candleRawPtr)
         {
-            auto requiredTimeFrames = candleRawPtr->requiredTimeFrames();
+            auto requiredTimeFrames = candleRawPtr->requiredCandleSubscriptionTimeFrames();
             for(const auto &timeFrame : std::as_const(requiredTimeFrames))
             {
                 if(candleSubscriptions[broker][environment][market][pair][timeFrame].isEmpty())

@@ -31,7 +31,6 @@ public:
     void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
     void onPriceAdded(const TradingPair &pair);
 
-
 signals:
     void createMarketBuyOrder(TradingPair pair, double quoteQuantity);
     void createMarketSellOrder(TradingPair pair, double baseQuantity);
@@ -39,10 +38,14 @@ signals:
 private slots:
 
 private:
-    void recordLog(Logger::LogSeverity severity, Logger::LogCategory category, QString message) const;
+    inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const
+    {
+        Logger::recordLog(Logger::LogDetails {"spotMarketManager", severity, category, message});
+    }
     QSharedPointer<PriceTracker> m_priceTracker;
     SpotBalanceManager &m_balanceManager;
     Currency m_referenceCurrency {CurrencyName::USDT};
+    // this effectively limits martingle strategy steps. for example a value of 0.9 will limit martingle steps to 10% of total
     double microBalanceRegulatorCoefficient {0.9};
 
     inline quint32 getCurrentStrategyPriority(StrategyType::StrategyTypeEnum strategy);

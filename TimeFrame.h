@@ -30,6 +30,29 @@ public:
     };
     Q_ENUM(TimeFrameEnum)
 
+    static qint64 getCandleIntervalMS(TimeFrameEnum timeframe)
+    {
+        switch (timeframe) {
+        case TimeFrame::Sec1: return 1000*1;
+        case TimeFrame::Min1: return 1000*60*1;
+        case TimeFrame::Min3: return 1000*60*3;
+        case TimeFrame::Min5: return 1000*60*5;
+        case TimeFrame::Min15: return 1000*60*15;
+        case TimeFrame::Min30: return 1000*60*30;
+        case TimeFrame::Hour1: return 1000*60*60*1;
+        case TimeFrame::Hour2: return 1000*60*60*2;
+        case TimeFrame::Hour4: return 1000*60*60*4;
+        case TimeFrame::Hour6: return 1000*60*60*6;
+        case TimeFrame::Hour8: return 1000*60*60*8;
+        case TimeFrame::Hour12: return 1000*60*60*12;
+        case TimeFrame::Day1: return 1000*60*60*24*1;
+        case TimeFrame::Day3: return 1000*60*60*24*3;
+        case TimeFrame::Week1: return 1000*60*60*24*7*1;
+        case TimeFrame::Month1: return qint64(1)*1000*60*60*24*30*1;
+        default: return 0;
+        }
+    }
+
     static QByteArray getStringRepresentation(TimeFrameEnum timeFrameEnum)
     {
         // static QMetaEnum metaEnum = QMetaEnum::fromType<TimeFrameEnum>();
@@ -85,13 +108,13 @@ public:
             return "1week";
             break;
         case TimeFrame::Month1:
-            return "1mon";
+            return "1Mon";
             break;
         default:
             return QByteArray();
         }
     }
 };
-Q_DECLARE_METATYPE(TimeFrame::TimeFrameEnum)
+// Q_DECLARE_METATYPE(TimeFrame::TimeFrameEnum)
 
 #endif // TIMEFRAME_H

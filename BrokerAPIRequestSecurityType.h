@@ -16,6 +16,6 @@ public:
     };
     Q_ENUM(BrokerAPIRequestSecurityTypeEnum)
 };
-Q_DECLARE_METATYPE(BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum)
+// Q_DECLARE_METATYPE(BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum)
 
 #endif // BROKERAPIREQUESTSECURITYTYPE_H

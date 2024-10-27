@@ -77,7 +77,7 @@ private:
     QSet<Logger::LogCategory> logCategories {Logger::Informational, Logger::Infrastructural, Logger::Operational, Logger::ProgrammerDebug};
     bool m_verbose {false};
     QString m_logIdentifier;
-    inline void recordLog(Logger::LogSeverity severity, Logger::LogCategory category, QString message) const
+    inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const
     {
         Logger::recordLog(Logger::LogDetails(QStringLiteral("BingX%1").arg(m_logIdentifier.isEmpty() ? "" : QStringLiteral(" %1").arg(m_logIdentifier)), severity, category, message));
     }

@@ -19,6 +19,6 @@ public:
     };
     Q_ENUM(BingXSpotOrderTypeEnum)
 };
-Q_DECLARE_METATYPE(BingXSpotOrderType::BingXSpotOrderTypeEnum)
+// Q_DECLARE_METATYPE(BingXSpotOrderType::BingXSpotOrderTypeEnum)
 
 #endif // BINGXSPOTORDERTYPE_H

@@ -16,6 +16,6 @@ public:
     };
     Q_ENUM(MarketStatusEnum)
 };
-Q_DECLARE_METATYPE(MarketStatus::MarketStatusEnum)
+// Q_DECLARE_METATYPE(MarketStatus::MarketStatusEnum)
 
 #endif // MARKETSTATUS_H

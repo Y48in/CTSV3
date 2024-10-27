@@ -25,6 +25,6 @@ public:
         return result;
     }
 };
-Q_DECLARE_METATYPE(BrokerEnvironment::BrokerEnvironmentEnum)
+// Q_DECLARE_METATYPE(BrokerEnvironment::BrokerEnvironmentEnum)
 
 #endif // BROKERENVIRONMENT_H

@@ -16,6 +16,6 @@ public:
     };
     Q_ENUM(BingXTimeInForceEnum)
 };
-Q_DECLARE_METATYPE(BingXTimeInForce::BingXTimeInForceEnum)
+// Q_DECLARE_METATYPE(BingXTimeInForce::BingXTimeInForceEnum)
 
 #endif // BINGXTIMEINFORCE_H
