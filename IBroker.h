@@ -17,7 +17,7 @@ class ICandleHistoryDigest
 {
 public:
     virtual ~ICandleHistoryDigest() {}
-    virtual void candleHistoryDataReceived(QMap<QDateTime, CandleData> data) = 0;
+    virtual void candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data) = 0;
 };
 
 class IBroker : public QObject

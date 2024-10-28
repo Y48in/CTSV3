@@ -4,7 +4,7 @@
 BingX::BingX(QObject *parent)
     : IBroker{parent}
 {
-    fillTimeFrameStringToEnumHash();
+    fillTimeframeStringToEnumHash();
 
     BrokerEndpoint endpoint;
     {
@@ -68,14 +68,14 @@ void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::Brok
 {
     if(!checkAndConsumeGroupLimit(1))
     {
-        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7. BUT rate limit reached. Aborted.").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7. BUT rate limit reached. Aborted.").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
         return;
     }
     auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
         // indicates a successful response
         if(statusCode == 200)
         {
-            recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 received requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+            recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 received requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
             auto digestObjectRawPtr = dynamic_cast<ICandleHistoryDigest *>(recipientContext);
             if(!digestObjectRawPtr)
                 return;
@@ -104,7 +104,7 @@ void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::Brok
                 }
                 result.insert(candleData.candleOpenTime, candleData);
             }
-            digestObjectRawPtr->candleHistoryDataReceived(result);
+            digestObjectRawPtr->candleHistoryDataReceived(candleID, result);
         }
         else
         {
@@ -115,35 +115,35 @@ void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::Brok
     };
     QMap<QString, QString> parameters;
     parameters.insert("symbol", getSymbol(candleID.tradingPair));
-    QString timeFrameString;
-    switch (candleID.timeFrame) {
-    case TimeFrame::Min1: timeFrameString = "1m"; break;
-    case TimeFrame::Min3: timeFrameString = "3m"; break;
-    case TimeFrame::Min5: timeFrameString = "5m"; break;
-    case TimeFrame::Min15: timeFrameString = "15m"; break;
-    case TimeFrame::Min30: timeFrameString = "30m"; break;
-    case TimeFrame::Hour1: timeFrameString = "1h"; break;
-    case TimeFrame::Hour2: timeFrameString = "2h"; break;
-    case TimeFrame::Hour4: timeFrameString = "4h"; break;
-    case TimeFrame::Hour6: timeFrameString = "6h"; break;
-    case TimeFrame::Hour8: timeFrameString = "8h"; break;
-    case TimeFrame::Hour12: timeFrameString = "12h"; break;
-    case TimeFrame::Day1: timeFrameString = "1d"; break;
-    case TimeFrame::Day3: timeFrameString = "3d"; break;
-    case TimeFrame::Week1: timeFrameString = "1w"; break;
-    case TimeFrame::Month1: timeFrameString = "1M"; break;
+    QString timeframeString;
+    switch (candleID.timeframe) {
+    case Timeframe::Min1: timeframeString = "1m"; break;
+    case Timeframe::Min3: timeframeString = "3m"; break;
+    case Timeframe::Min5: timeframeString = "5m"; break;
+    case Timeframe::Min15: timeframeString = "15m"; break;
+    case Timeframe::Min30: timeframeString = "30m"; break;
+    case Timeframe::Hour1: timeframeString = "1h"; break;
+    case Timeframe::Hour2: timeframeString = "2h"; break;
+    case Timeframe::Hour4: timeframeString = "4h"; break;
+    case Timeframe::Hour6: timeframeString = "6h"; break;
+    case Timeframe::Hour8: timeframeString = "8h"; break;
+    case Timeframe::Hour12: timeframeString = "12h"; break;
+    case Timeframe::Day1: timeframeString = "1d"; break;
+    case Timeframe::Day3: timeframeString = "3d"; break;
+    case Timeframe::Week1: timeframeString = "1w"; break;
+    case Timeframe::Month1: timeframeString = "1M"; break;
     default:
-        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 with unsupported timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 with unsupported timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
         return;
     }
-    parameters.insert("interval", timeFrameString);
+    parameters.insert("interval", timeframeString);
     if(startTime.isValid())
         parameters.insert("startTime", QStringLiteral("%1").arg(startTime.toMSecsSinceEpoch()));
     if(endTime.isValid())
         parameters.insert("endTime", QStringLiteral("%1").arg(endTime.toMSecsSinceEpoch()));
     if(limit != 0)
         parameters.insert("limit", QStringLiteral("%1").arg(limit));
-    recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+    recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
     prepareAndSendAPIRequest(recipientContext, environment, market, "requestCandleData", "/openApi/spot/v2/market/kline", HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::NONE, responseHandler);
 }
 
@@ -405,7 +405,7 @@ void BingX::subscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environmen
 {
     if(candleSubscriptions[environment][market].contains(candleID))
     {
-        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 subscribeCandles for pair %3 timeFrame %4 called but it is already subscribed").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 subscribeCandles for pair %3 timeframe %4 called but it is already subscribed").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)));
         return;
     }
     candleSubscriptions[environment][market].insert(candleID);
@@ -433,7 +433,7 @@ void BingX::unSubscribeCandles(BrokerEnvironment::BrokerEnvironmentEnum environm
 {
     if(!candleSubscriptions[environment][market].contains(candleID))
     {
-        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 unSubscribeCandles for pair %3 timeFrame %4 called but it is already subscribed").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 unSubscribeCandles for pair %3 timeframe %4 called but it is already subscribed").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)));
         return;
     }
     candleSubscriptions[environment][market].remove(candleID);
@@ -607,7 +607,7 @@ QSharedPointer<BingX::BrokerAccountDetails> &BingX::createAndReturnBrokerAccount
         QSharedPointer<BrokerAccountDetails> brokerAccountDetails {new BrokerAccountDetails};
         brokerAccountDetails->credentials = credentials;
         brokerAccountDetails->environment = environment;
-        auto initializeForSpot = [&]() {
+        auto initializeForSpot = [=, this]() {
             auto &privateStream = brokerAccountDetails->privateSpotWebSocket;
             privateStream.environment = BrokerEnvironment::MainNet;
             privateStream.market = MarketType::Spot;
@@ -961,10 +961,10 @@ void BingX::handleSpotPublicStreamBinaryMessageReceived(const QSharedPointer<Web
             QStringList klineParts = afterAtSign.split("_");
             if(klineParts.size() < 2)
                 return;
-            const auto &timeFrameString = klineParts[1];
-            if(!timeFrameStringToEnumHash.contains(timeFrameString))
+            const auto &timeframeString = klineParts[1];
+            if(!timeframeStringToEnumHash.contains(timeframeString))
                 return;
-            candleID.timeFrame = timeFrameStringToEnumHash[timeFrameString];
+            candleID.timeframe = timeframeStringToEnumHash[timeframeString];
             QJsonObject candleDataJsonObject = dataJsonObject.value("K").toObject();
             report->candleOpenTime = QDateTime::fromMSecsSinceEpoch(candleDataJsonObject.value("t").toVariant().toLongLong());
             report->openPrice = candleDataJsonObject.value("o").toVariant().toDouble();
@@ -1135,10 +1135,10 @@ bool BingX::attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocket
         if(!rateLimit->canUseLimit(1))
             return false;
         rateLimit->useLimit(1);
-        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 subscribing to candles for pair %4 timeframe %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 subscribing to candles for pair %4 timeframe %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)));
         QHash<QString, QString> params;
         params["reqType"] = "sub";
-        params["dataType"] = QStringLiteral("%1@kline_%2").arg(getSymbolStringForPair(candleID.tradingPair), getTimeFrameString(candleID.timeFrame));
+        params["dataType"] = QStringLiteral("%1@kline_%2").arg(getSymbolStringForPair(candleID.tradingPair), getTimeframeString(candleID.timeframe));
         auto responseHandler = [=, this](const QJsonDocument &response) {
             auto endpointSptr = endpointWeakPtr.lock();
             if(!endpointSptr)
@@ -1147,7 +1147,7 @@ bool BingX::attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocket
             int code = responseObject.value("code").toVariant().toInt();
             if(code == 0)
             {
-                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)));
                 endpointSptr->candleSubscriptionsRequired.remove(candleID);
                 endpointSptr->subscribedCandles.insert(candleID);
                 checkPublicStreamAllSubscriptionsFinished(endpointSptr);
@@ -1160,7 +1160,7 @@ bool BingX::attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocket
             else
             {
                 QString errorDescription = responseObject.value("msg").toVariant().toString();
-                recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 failed: Error code %6: %7").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)).arg(code).arg(errorDescription));
+                recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 subscription to candles for pair %4 timeframe %5 failed: Error code %6: %7").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)).arg(code).arg(errorDescription));
             }
         };
         sendWebSocketStreamRequest(params, responseHandler, *endpointSptr);
@@ -1183,10 +1183,10 @@ bool BingX::attemptPublicStreamCandleUnsubscription(const QSharedPointer<WebSock
         if(!rateLimit->canUseLimit(1))
             return false;
         rateLimit->useLimit(1);
-        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscribing from candles for pair %4 timeframe %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+        recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscribing from candles for pair %4 timeframe %5").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)));
         QHash<QString, QString> params;
         params["reqType"] = "unsub";
-        params["dataType"] = QStringLiteral("%1@kline_%2").arg(getSymbolStringForPair(candleID.tradingPair), getTimeFrameString(candleID.timeFrame));
+        params["dataType"] = QStringLiteral("%1@kline_%2").arg(getSymbolStringForPair(candleID.tradingPair), getTimeframeString(candleID.timeframe));
         auto responseHandler = [=, this](const QJsonDocument &response) {
             auto endpointSptr = endpointWeakPtr.lock();
             if(!endpointSptr)
@@ -1195,7 +1195,7 @@ bool BingX::attemptPublicStreamCandleUnsubscription(const QSharedPointer<WebSock
             int code = responseObject.value("code").toVariant().toInt();
             if(code == 0)
             {
-                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)));
+                recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from candles for pair %4 timeframe %5 successful").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)));
                 endpointSptr->candleUnsubscriptionsRequired.remove(candleID);
                 endpointSptr->subscribedCandles.remove(candleID);
                 checkPublicStreamAllUnsubscriptionsFinished(endpointSptr);
@@ -1208,7 +1208,7 @@ bool BingX::attemptPublicStreamCandleUnsubscription(const QSharedPointer<WebSock
             else
             {
                 QString errorDescription = responseObject.value("msg").toVariant().toString();
-                recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from candles for pair %4 timeframe %5 failed: Error code %6: %7").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), TimeFrame::getStringRepresentation(candleID.timeFrame)).arg(code).arg(errorDescription));
+                recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 unsubscription from candles for pair %4 timeframe %5 failed: Error code %6: %7").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe)).arg(code).arg(errorDescription));
             }
         };
         sendWebSocketStreamRequest(params, responseHandler, *endpointSptr);
@@ -1225,52 +1225,52 @@ QString BingX::getSymbolStringForPair(const TradingPair &pair)
     return QStringLiteral("%1-%2").arg(pair.baseCurrency.nameString, pair.quoteCurrency.nameString);
 }
 
-QString BingX::getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame)
+QString BingX::getTimeframeString(const Timeframe::TimeframeEnum &timeframe)
 {
-    switch (timeFrame) {
-    case TimeFrame::Min1:
+    switch (timeframe) {
+    case Timeframe::Min1:
         return "1min";
         break;
-    case TimeFrame::Min3:
+    case Timeframe::Min3:
         return "3min";
         break;
-    case TimeFrame::Min5:
+    case Timeframe::Min5:
         return "5min";
         break;
-    case TimeFrame::Min15:
+    case Timeframe::Min15:
         return "15min";
         break;
-    case TimeFrame::Min30:
+    case Timeframe::Min30:
         return "30min";
         break;
-    case TimeFrame::Hour1:
+    case Timeframe::Hour1:
         return "60min";
         break;
-    case TimeFrame::Hour2:
+    case Timeframe::Hour2:
         return "2hour";
         break;
-    case TimeFrame::Hour4:
+    case Timeframe::Hour4:
         return "4hour";
         break;
-    case TimeFrame::Hour6:
+    case Timeframe::Hour6:
         return "6hour";
         break;
-    case TimeFrame::Hour8:
+    case Timeframe::Hour8:
         return "8hour";
         break;
-    case TimeFrame::Hour12:
+    case Timeframe::Hour12:
         return "12hour";
         break;
-    case TimeFrame::Day1:
+    case Timeframe::Day1:
         return "1day";
         break;
-    case TimeFrame::Day3:
+    case Timeframe::Day3:
         return "3day";
         break;
-    case TimeFrame::Week1:
+    case Timeframe::Week1:
         return "1week";
         break;
-    case TimeFrame::Month1:
+    case Timeframe::Month1:
         return "1mon";
         break;
     default:
@@ -1278,23 +1278,23 @@ QString BingX::getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame)
     }
 }
 
-void BingX::fillTimeFrameStringToEnumHash()
+void BingX::fillTimeframeStringToEnumHash()
 {
-    timeFrameStringToEnumHash["1min"] = TimeFrame::Min1;
-    timeFrameStringToEnumHash["3min"] = TimeFrame::Min3;
-    timeFrameStringToEnumHash["5min"] = TimeFrame::Min5;
-    timeFrameStringToEnumHash["15min"] = TimeFrame::Min15;
-    timeFrameStringToEnumHash["30min"] = TimeFrame::Min30;
-    timeFrameStringToEnumHash["60min"] = TimeFrame::Hour1;
-    timeFrameStringToEnumHash["2hour"] = TimeFrame::Hour2;
-    timeFrameStringToEnumHash["4hour"] = TimeFrame::Hour4;
-    timeFrameStringToEnumHash["6hour"] = TimeFrame::Hour6;
-    timeFrameStringToEnumHash["8hour"] = TimeFrame::Hour8;
-    timeFrameStringToEnumHash["12hour"] = TimeFrame::Hour12;
-    timeFrameStringToEnumHash["1day"] = TimeFrame::Day1;
-    timeFrameStringToEnumHash["3day"] = TimeFrame::Day3;
-    timeFrameStringToEnumHash["1week"] = TimeFrame::Week1;
-    timeFrameStringToEnumHash["1mon"] = TimeFrame::Month1;
+    timeframeStringToEnumHash["1min"] = Timeframe::Min1;
+    timeframeStringToEnumHash["3min"] = Timeframe::Min3;
+    timeframeStringToEnumHash["5min"] = Timeframe::Min5;
+    timeframeStringToEnumHash["15min"] = Timeframe::Min15;
+    timeframeStringToEnumHash["30min"] = Timeframe::Min30;
+    timeframeStringToEnumHash["60min"] = Timeframe::Hour1;
+    timeframeStringToEnumHash["2hour"] = Timeframe::Hour2;
+    timeframeStringToEnumHash["4hour"] = Timeframe::Hour4;
+    timeframeStringToEnumHash["6hour"] = Timeframe::Hour6;
+    timeframeStringToEnumHash["8hour"] = Timeframe::Hour8;
+    timeframeStringToEnumHash["12hour"] = Timeframe::Hour12;
+    timeframeStringToEnumHash["1day"] = Timeframe::Day1;
+    timeframeStringToEnumHash["3day"] = Timeframe::Day3;
+    timeframeStringToEnumHash["1week"] = Timeframe::Week1;
+    timeframeStringToEnumHash["1mon"] = Timeframe::Month1;
 }
 
 bool BingX::checkAndConsumeGroupLimit(quint32 group, quint32 weight)

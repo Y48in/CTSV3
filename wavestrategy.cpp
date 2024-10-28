@@ -99,7 +99,7 @@ void WaveStrategy::handleSDeleteExpiredTicksTimerTimeout(QDateTime updateTime)
     {
         const auto &tickID = i.key();
         const auto &tick = i.value();
-        if(tick->registerTime().msecsTo(currentDateTime) > sTimeFrameMS)
+        if(tick->registerTime().msecsTo(currentDateTime) > sTimeframeMS)
             ticksToRemove.append(tick);
     }
     for(const auto &tick : std::as_const(ticksToRemove))
@@ -206,10 +206,10 @@ void WaveStrategy::onNewPrice(QDateTime priceTime, double price)
     //     handleSDeleteExpiredTicksTimerTimeout(priceTime);
     //     sDeleteExpiredTicksTimer.start();
     // }
-    // double sLowestTimeFramePrice = sTickByPriceMap.firstKey();
-    // double sHighestTimeFramePrice = sTickByPriceMap.lastKey();
-    // double sChangeRateFromLowest = (price - sLowestTimeFramePrice)/sLowestTimeFramePrice;
-    // double sChangeRateFromHighest = (price - sHighestTimeFramePrice)/sHighestTimeFramePrice;
+    // double sLowestTimeframePrice = sTickByPriceMap.firstKey();
+    // double sHighestTimeframePrice = sTickByPriceMap.lastKey();
+    // double sChangeRatefromLowest = (price - sLowestTimeframePrice)/sLowestTimeframePrice;
+    // double sChangeRatefromHighest = (price - sHighestTimeframePrice)/sHighestTimeframePrice;
     // qDebug() << "";
     // qDebug() << "price:" << price;
     // qDebug() << "priceTime:" << priceTime.toString("hh:mm:ss.z");

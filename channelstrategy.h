@@ -6,11 +6,13 @@
 #include <QTimer>
 #include <QMap>
 #include <QDateTime>
+#include <QHash>
+#include <QSharedPointer>
 
 #include "strategymodulebase.h"
 #include "ITradeModule.h"
 #include "ICandleModule.h"
-
+#include "channelobserver.h"
 
 class ChannelStrategy : public StrategyModuleBase, public ITradeModule, public ICandleModule, public ICandleHistoryDigest
 {
@@ -19,19 +21,26 @@ public:
     ChannelStrategy(QObject *parent = nullptr);
 
     void onNewTrade(QSharedPointer<NewTradeReport> newTrade);
-    QSet<TimeFrame::TimeFrameEnum> requiredCandleSubscriptionTimeFrames();
-    void onNewCandle(TimeFrame::TimeFrameEnum timeFrame, QSharedPointer<CandleData> newCandleDataReport);
-    void candleHistoryDataReceived(QMap<QDateTime, CandleData> data);
-
-    // void set
+    QSet<Timeframe::TimeframeEnum> requiredCandleSubscriptionTimeframes();
+    void onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPointer<CandleData> newCandleDataReport);
+    void candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data);
 
 private slots:
-    void fetchRecentCandles();
+    void fetchRecentCandles(Timeframe::TimeframeEnum timeframe);
 
 private:
     void checkAndFillRequiredCandles();
-    QTimer initialDataFetchTimer {this};
-    QMap<TimeFrame::TimeFrameEnum, QMap<QDateTime, CandleData> > m_candleData;
+    struct ObserverPack {
+        ObserverPack(Timeframe::TimeframeEnum timeframe)
+            : observer{timeframe}
+        {}
+        ChannelObserver observer;
+        QTimer dataFetchTimer;
+    };
+    QMap<Timeframe::TimeframeEnum, QSharedPointer<ObserverPack> > m_observerPacks;
+    QSharedPointer<ProfitPlan> activeProfitPlan;
+    void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex);
+    void reset();
 };
 
 #endif // CHANNELSTRATEGY_H

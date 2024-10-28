@@ -39,7 +39,7 @@ qt_add_qml_module(appCTS
     SOURCES BingXSpotOrderUpdateReport.h
     SOURCES IBroker.h
     SOURCES BingXSpotOrderStatus.h
-    SOURCES TimeFrame.h
+    SOURCES Timeframe.h
     SOURCES CandleID.h
     SOURCES CandleData.h
     SOURCES NewTradeReport.h

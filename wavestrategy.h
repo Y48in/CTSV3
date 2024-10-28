@@ -78,7 +78,7 @@ private:
     inline void clearSlopeTicks();
     QDateTime lastSDeleteExpiredTicksTime;
     QTimer sDeleteExpiredTicksTimer {this};
-    int sTimeFrameMS {1000*60*30};
+    int sTimeframeMS {1000*60*30};
     QMap<ReliableDouble, QMap<quint64, PriceTick *> > sTickByPriceMap;
     QMap<quint64, PriceTick *> sTickByIDMap;
     double sChangeThreshold {0.0052};

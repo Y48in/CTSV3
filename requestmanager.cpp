@@ -8,11 +8,11 @@ bool RequestManager::addRequest(QString requestID, const std::function<void (QUr
 {
     if(idHandlers.contains(requestID))
         return false;
-    QSharedPointer<Request> request(new Request{responseHandler, timeout < 0 ? m_timeout : timeout}, [&](Request *request){request->deleteLater();});
-    QObject::connect(request.get(), &Request::timedOut, this, [&, requestID]() {
+    QSharedPointer<Request> request(new Request{responseHandler, timeout < 0 ? m_timeout : timeout}, [=, this](Request *request){request->deleteLater();});
+    QObject::connect(request.get(), &Request::timedOut, this, [=, this]() {
         emit requestTimedOut(requestID);
     });
-    QObject::connect(request.get(), &QObject::destroyed, this, [&, requestID]() {
+    QObject::connect(request.get(), &QObject::destroyed, this, [=, this]() {
         idHandlers.remove(requestID);
     });
     idHandlers.insert(requestID, request);

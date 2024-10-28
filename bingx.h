@@ -156,13 +156,13 @@ private:
     bool attemptPublicStreamCandleSubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, CandleID candleID);
     bool attemptPublicStreamCandleUnsubscription(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr, CandleID candleID);
     inline QString getSymbolStringForPair(const TradingPair &pair);
-    inline QString getTimeFrameString(const TimeFrame::TimeFrameEnum &timeFrame);
-    QHash<QString, TimeFrame::TimeFrameEnum> timeFrameStringToEnumHash;
-    void fillTimeFrameStringToEnumHash();
+    inline QString getTimeframeString(const Timeframe::TimeframeEnum &timeframe);
+    QHash<QString, Timeframe::TimeframeEnum> timeframeStringToEnumHash;
+    void fillTimeframeStringToEnumHash();
     QNetworkAccessManager networkAccessManager {this};
     QHash<MarketType::MarketTypeEnum, qint64> m_candleCountLimitPerRequest;
-    QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleHistoryRequestTimeFrames;
-    QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleStreamTimeFrames;
+    QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleHistoryRequestTimeframes;
+    QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleStreamTimeframes;
     struct PairInfo {
         QString symbol;
         double priceStep;

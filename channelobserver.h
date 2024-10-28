@@ -9,7 +9,7 @@
 #include <QLineF>
 
 #include "logger.h"
-#include "TimeFrame.h"
+#include "Timeframe.h"
 #include "CandleData.h"
 
 class CandlePricePointCalculationMethod : public QObject
@@ -26,7 +26,7 @@ class ChannelObserver : public QObject
 {
     Q_OBJECT
 public:
-    explicit ChannelObserver(TimeFrame::TimeFrameEnum timeframe, QObject *parent = nullptr);
+    explicit ChannelObserver(Timeframe::TimeframeEnum timeframe, QObject *parent = nullptr);
 
     quint32 requiredCandlePoints() const;
     QMap<QDateTime, CandleData> candleData() const;
@@ -46,15 +46,25 @@ public:
     double channelWidthSTDDevMultiplier() const;
     void setChannelWidthSTDDevMultiplier(double newChannelWidthSTDDevMultiplier);
 
+    double proximityThreshold() const;
+    void setProximityThreshold(double newProximityThreshold);
+
+    double priceSlope() const;
     double channelSlope() const;
+    double channelHeight() const;
     double normalizedChannelHeight() const;
     // whether the target price point is inside channel. assumed the price point is after last closed candle (assume the last candle is always open)
-    // TODO: complete these and add a near rate threshold variable
     bool isInsideChannel(double pricePoint) const;
     bool isOverChannel(double pricePoint) const;
     bool isUnderChannel(double pricePoint) const;
     bool isNearTop(double pricePoint) const;
     bool isNearBottom(double pricePoint) const;
+
+    QSet<quint32> requiredEMAs() const;
+    void setRequiredEMAs(const QSet<quint32> &newRequiredEMAs);
+
+    QHash<quint32, QList<double> > allEMAData() const;
+    QList<double> getEMAData(quint32 smoothingRange);
 
 signals:
     // emitted if the new candle open time is not what we expected. will not be emitted again at the moment that we replace all candle data
@@ -63,9 +73,12 @@ signals:
 private:
     inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const
     {
-        Logger::recordLog(Logger::LogDetails {QStringLiteral("ChannelObserver %1").arg(TimeFrame::getStringRepresentation(m_timeframe)), severity, category, message});
+        Logger::recordLog(Logger::LogDetails {QStringLiteral("ChannelObserver %1").arg(Timeframe::getStringRepresentation(m_timeframe)), severity, category, message});
     }
-    TimeFrame::TimeFrameEnum m_timeframe;
+    Timeframe::TimeframeEnum m_timeframe;
+    QSet<quint32> m_requiredEMAs;
+    // key is smoothing range
+    QHash<quint32, QList<double> > m_allEMAData;
     QMap<QDateTime, CandleData> m_candleData;
     CandlePricePointCalculationMethod::CandlePricePointCalculationMethodEnum m_candlePricePointCalculationMethod {CandlePricePointCalculationMethod::HLC3};
     inline double getPricePoint(const CandleData &candleData) const;
@@ -75,7 +88,7 @@ private:
     void processCandleDataChanged();
     quint32 m_emaWorkingPointCount {200};
     quint32 m_emaSmoothingPointCount {200};
-    QList<double> calculateEMA(const QList<double> &candlePricePoints);
+    QList<double> calculateEMA(const QList<double> &candlePricePoints, quint32 emaSmoothingPointCount, quint32 emaWorkingPointCount);
     double m_targetEMARegionFraction {0.3};
     // return how many of the last data points we need
     qsizetype determineLookbackRange(const QList<double> &ema);
@@ -84,11 +97,14 @@ private:
     QLineF calculateRegressionLine(const QList<double> &candlePricePoints, qsizetype lookbackRange);
     QLineF m_middleLine;
     double m_channelSlope;
+    double m_priceSlope;
     QLineF m_upperLine;
     QLineF m_lowerLine;
     double calculateStandardDeviation(const QList<double> &candlePricePoints, qsizetype lookbackRange);
     double m_channelWidthSTDDevMultiplier {2};
+    double m_channelHeight;
     double m_normalizedChannelHeight;
+    double m_proximityThreshold {0.1};
     // double distanceToLine(const QPointF &point, const QPointF &linePoint1, const QPointF &linePoint2) {
     //     // Calculate A, B, and C for the line equation Ax + By + C = 0
     //     double A = linePoint2.y() - linePoint1.y();

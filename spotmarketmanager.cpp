@@ -5,7 +5,7 @@ SpotMarketManager::SpotMarketManager(SpotBalanceManager &balanceManager, QObject
     : QObject{parent}
     , m_balanceManager(balanceManager)
 {
-    // QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, [&](Currency changedCurrency, double available) {
+    // QObject::connect(&m_balanceManager, &SpotBalanceManager::balanceAvailableChanged, this, [=, this](Currency changedCurrency, double available) {
     //     QTimer::singleShot(2000, this, [=, this]() {
     //         onBalanceAvailableChanged(changedCurrency, available);
     //     });
@@ -615,7 +615,7 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
             insertIntoHashes();
         }
         // TODO: if active profit plan exists, compare current newQuantity to allowed investable, and if difference is more than 10%, invest/sell it
-        // if active profit plan does not exist, only sell it if this broker market pair has an active strategy but no active profit plan, and this quantity's value is more than minisculeAssetBalanceValueThreshold
+        // if active profit plan does not exist, only sell it if this broker market pair has an active strategy but no active profit plan AND that strategy is initialized (add initialized signal to strategybase), and this quantity's value is more than minisculeAssetBalanceValueThreshold
         if(activeProfitPlans.contains(changedCurrency))
         {
             const auto &activeStrategy = activeProfitPlans[changedCurrency].strategy;

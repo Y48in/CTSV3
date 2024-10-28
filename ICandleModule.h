@@ -2,15 +2,15 @@
 #define ICANDLEMODULE_H
 
 #include "CandleData.h"
-#include "TimeFrame.h"
+#include "Timeframe.h"
 
 class ICandleModule
 {
 public:
     virtual ~ICandleModule(){}
 
-    virtual QSet<TimeFrame::TimeFrameEnum> requiredCandleSubscriptionTimeFrames() = 0;
-    virtual void onNewCandle(TimeFrame::TimeFrameEnum timeFrame, QSharedPointer<CandleData> newCandleDataReport) = 0;
+    virtual QSet<Timeframe::TimeframeEnum> requiredCandleSubscriptionTimeframes() = 0;
+    virtual void onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPointer<CandleData> newCandleDataReport) = 0;
 };
 
 #endif // ICANDLEMODULE_H

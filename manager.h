@@ -51,7 +51,7 @@ private:
 
     QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > brokers;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<ITradeModule *> > > > > tradeSubscriptions;
-    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QHash<TimeFrame::TimeFrameEnum, QSet<ICandleModule *> > > > > > candleSubscriptions;
+    QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QHash<Timeframe::TimeframeEnum, QSet<ICandleModule *> > > > > > candleSubscriptions;
 
     QHash<StrategyType::StrategyTypeEnum, QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSharedPointer<StrategyModuleBase> > > > > > activeStrategies;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<IPriceModule *> > > > > priceSubscriptions;

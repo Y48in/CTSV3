@@ -6,7 +6,6 @@
 
 #include "IBroker.h"
 #include "profitplan.h"
-#include "TimeFrame.h"
 
 class StrategyModuleBase : public QObject
 {

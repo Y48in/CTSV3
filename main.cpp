@@ -104,7 +104,7 @@ int main(int argc, char *argv[])
     // QTimer::singleShot(0, &bingx, [&]() {
     //     TradingPair pair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
     //     bingx.subscribeTrades(BrokerEnvironment::MainNet, MarketType::Spot, pair);
-    //     bingx.subscribeCandles(BrokerEnvironment::MainNet, MarketType::Spot, CandleID {pair, TimeFrame::Min1});
+    //     bingx.subscribeCandles(BrokerEnvironment::MainNet, MarketType::Spot, CandleID {pair, Timeframe::Min1});
     // });
     // QTimer::singleShot(0, &bingx, [&]() {
     //     bingx.fetchAllBalances(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
@@ -115,7 +115,7 @@ int main(int argc, char *argv[])
     // });
 
     // QTimer::singleShot(0, &bingx, [&]() {
-    //     bingx.requestLatestCandleData(static_cast<QObject *>(&bingx), QWeakPointer<ICandleHistoryDigest>(), BrokerEnvironment::MainNet, MarketType::Spot, CandleID {TradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}}, TimeFrame::Min1}, 1000);
+    //     bingx.requestLatestCandleData(static_cast<QObject *>(&bingx), QWeakPointer<ICandleHistoryDigest>(), BrokerEnvironment::MainNet, MarketType::Spot, CandleID {TradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}}, Timeframe::Min1}, 1000);
     // });
 
 

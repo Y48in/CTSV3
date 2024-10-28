@@ -50,15 +50,15 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         auto candleRawPtr = dynamic_cast<ICandleModule *>(obj);
         if(candleRawPtr)
         {
-            auto requiredTimeFrames = candleRawPtr->requiredCandleSubscriptionTimeFrames();
-            for(const auto &timeFrame : std::as_const(requiredTimeFrames))
+            auto requiredTimeframes = candleRawPtr->requiredCandleSubscriptionTimeframes();
+            for(const auto &timeframe : std::as_const(requiredTimeframes))
             {
-                candleSubscriptions[broker][environment][market][pair][timeFrame].remove(candleRawPtr);
+                candleSubscriptions[broker][environment][market][pair][timeframe].remove(candleRawPtr);
                 if(!brokers.contains(broker))
                     return;
                 auto &brokerSptr = brokers[broker];
-                if(candleSubscriptions[broker][environment][market][pair][timeFrame].isEmpty())
-                    brokerSptr->unSubscribeCandles(environment, market, CandleID {pair, timeFrame});
+                if(candleSubscriptions[broker][environment][market][pair][timeframe].isEmpty())
+                    brokerSptr->unSubscribeCandles(environment, market, CandleID {pair, timeframe});
                 if(candleSubscriptions[broker][environment][market][pair].isEmpty())
                     candleSubscriptions[broker][environment][market].remove(pair);
             }
@@ -78,12 +78,12 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         auto candleRawPtr = dynamic_cast<ICandleModule *>(obj);
         if(candleRawPtr)
         {
-            auto requiredTimeFrames = candleRawPtr->requiredCandleSubscriptionTimeFrames();
-            for(const auto &timeFrame : std::as_const(requiredTimeFrames))
+            auto requiredTimeframes = candleRawPtr->requiredCandleSubscriptionTimeframes();
+            for(const auto &timeframe : std::as_const(requiredTimeframes))
             {
-                if(candleSubscriptions[broker][environment][market][pair][timeFrame].isEmpty())
-                    brokerSptr->subscribeCandles(environment, market, CandleID {pair, timeFrame});
-                candleSubscriptions[broker][environment][market][pair][timeFrame].insert(candleRawPtr);
+                if(candleSubscriptions[broker][environment][market][pair][timeframe].isEmpty())
+                    brokerSptr->subscribeCandles(environment, market, CandleID {pair, timeframe});
+                candleSubscriptions[broker][environment][market][pair][timeframe].insert(candleRawPtr);
             }
         }
     };
@@ -231,7 +231,7 @@ void Manager::enableTradeBasedPriceModule(BrokerType::BrokerTypeEnum broker, Bro
 
 void Manager::initializeBrokers()
 {
-    auto connectBrokerSignals = [&](IBroker *broker) {
+    auto connectBrokerSignals = [=, this](IBroker *broker) {
         const auto brokerType = broker->brokerType();
         QObject::connect(broker, &IBroker::newTrade, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<NewTradeReport> newTradeReport) {
             if(!tradeSubscriptions[brokerType][environment][market].contains(pair))
@@ -243,12 +243,12 @@ void Manager::initializeBrokers()
             }
         });
         QObject::connect(broker, &IBroker::newCandle, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QSharedPointer<CandleData> newCandleDataReport) {
-            if(!candleSubscriptions[brokerType][environment][market].contains(candleID.tradingPair) || !candleSubscriptions[brokerType][environment][market][candleID.tradingPair].contains(candleID.timeFrame))
+            if(!candleSubscriptions[brokerType][environment][market].contains(candleID.tradingPair) || !candleSubscriptions[brokerType][environment][market][candleID.tradingPair].contains(candleID.timeframe))
                 return;
-            const auto &subscribedCandleModules = candleSubscriptions[brokerType][environment][market][candleID.tradingPair][candleID.timeFrame];
+            const auto &subscribedCandleModules = candleSubscriptions[brokerType][environment][market][candleID.tradingPair][candleID.timeframe];
             for(const auto &candleModuleRawPtr : std::as_const(subscribedCandleModules))
             {
-                candleModuleRawPtr->onNewCandle(candleID.timeFrame, newCandleDataReport);
+                candleModuleRawPtr->onNewCandle(candleID.timeframe, newCandleDataReport);
             }
         });
         QObject::connect(broker, &IBroker::spotBalanceChanged, this, [=, this](BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, Currency currency, SpotCurrencyBalanceStatus balance) {

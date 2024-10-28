@@ -1,7 +1,7 @@
 #include "channelobserver.h"
 #include <ta_libc.h>
 
-ChannelObserver::ChannelObserver(TimeFrame::TimeFrameEnum timeframe, QObject *parent)
+ChannelObserver::ChannelObserver(Timeframe::TimeframeEnum timeframe, QObject *parent)
     : QObject{parent}
     , m_timeframe(timeframe)
 {}
@@ -19,7 +19,10 @@ QMap<QDateTime, CandleData> ChannelObserver::candleData() const
 void ChannelObserver::setCandleData(const QMap<QDateTime, CandleData> &newCandleData)
 {
     if(newCandleData.size() < m_emaSmoothingPointCount-1 + m_emaWorkingPointCount)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("In setCandleData, newCandleData has size of %1. expected %2 (m_emaSmoothingPointCount=%3, m_emaWorkingPointCount=%4)").arg(newCandleData.size()).arg(m_emaSmoothingPointCount-1 + m_emaWorkingPointCount).arg(m_emaSmoothingPointCount).arg(m_emaWorkingPointCount));
         return;
+    }
     m_candleData.clear();
     m_candlePricePoints.clear();
     auto i = newCandleData.cbegin();
@@ -41,7 +44,7 @@ bool ChannelObserver::addNewCandle(const QDateTime &candleOpenTime, const Candle
 
     const auto &lastDateTime = m_candleData.lastKey();
     qint64 thisIntervalMS = lastDateTime.msecsTo(candleOpenTime);
-    if(thisIntervalMS == TimeFrame::getCandleIntervalMS(m_timeframe))
+    if(thisIntervalMS == Timeframe::getCandleIntervalMS(m_timeframe))
     {
         m_candleData.insert(candleOpenTime, candleData);
         m_candleData.erase(m_candleData.cbegin());
@@ -59,16 +62,17 @@ bool ChannelObserver::addNewCandle(const QDateTime &candleOpenTime, const Candle
             return false;
         }
         // if thisIntervalMS is less than a full candle interval, it means we should update the last candle because this is a update to it
-        else if(thisIntervalMS < TimeFrame::getCandleIntervalMS(m_timeframe))
+        else if(thisIntervalMS < Timeframe::getCandleIntervalMS(m_timeframe))
         {
             m_candleData.last() = candleData;
             m_candlePricePoints.last() = getPricePoint(candleData);
+            processCandleDataChanged();
             return true;
         }
         // if interval is between 1 and 2 candles away, it means the previous candle has been closed. so we append this as the new open candle for the next timeframe
-        else if(thisIntervalMS < 2*TimeFrame::getCandleIntervalMS(m_timeframe))
+        else if(thisIntervalMS < 2*Timeframe::getCandleIntervalMS(m_timeframe))
         {
-            m_candleData.insert(lastDateTime.addMSecs(TimeFrame::getCandleIntervalMS(m_timeframe)), candleData);
+            m_candleData.insert(lastDateTime.addMSecs(Timeframe::getCandleIntervalMS(m_timeframe)), candleData);
             m_candleData.erase(m_candleData.cbegin());
             // append price point
             m_candlePricePoints.push_back(getPricePoint(m_candleData.last()));
@@ -117,7 +121,7 @@ double ChannelObserver::getNormalizationFactor() const
 void ChannelObserver::processCandleDataChanged()
 {
     // calculate necessary things after new data
-    QList<double> ema = calculateEMA(m_candlePricePoints);
+    QList<double> ema = calculateEMA(m_candlePricePoints, m_emaSmoothingPointCount, m_emaWorkingPointCount);
     if(ema.isEmpty())
         return;
     qsizetype targetChannelLookbackRange = determineLookbackRange(ema);
@@ -129,11 +133,9 @@ void ChannelObserver::processCandleDataChanged()
         return;
     // calculate additional boxing coefficient for human-like slope calculation
     normalizationFactor = priceOnlyNormalizationFactor;
-    QList<double> normalizedPricePoints;
     QList<double> normalizedAndScaledPricePoints;
     for(const auto &value : std::as_const(m_candlePricePoints))
     {
-        normalizedPricePoints.append(value/normalizationFactor);
         normalizedAndScaledPricePoints.append(value/normalizationFactor*scalingFactor);
     }
     QLineF normalizedAndScaledRegressionLine = calculateRegressionLine(normalizedAndScaledPricePoints, targetChannelLookbackRange);
@@ -143,16 +145,25 @@ void ChannelObserver::processCandleDataChanged()
     // for stupid qt we have to do this.
     m_channelSlope = lineAngle < 180 ? -lineAngle : 360-lineAngle;
     double standardDeviation = calculateStandardDeviation(m_candlePricePoints, targetChannelLookbackRange);
-    double normalizedStandardDeviation = calculateStandardDeviation(normalizedPricePoints, targetChannelLookbackRange);
-    if(standardDeviation < 0 || normalizedStandardDeviation < 0)
+    if(standardDeviation < 0)
         return;
-    m_normalizedChannelHeight = 2*m_channelWidthSTDDevMultiplier*normalizedStandardDeviation;
+    m_channelHeight = 2*m_channelWidthSTDDevMultiplier*standardDeviation;
+    m_normalizedChannelHeight = (2*m_channelWidthSTDDevMultiplier*standardDeviation)/normalizationFactor;
     QLineF regressionLine = calculateRegressionLine(m_candlePricePoints, targetChannelLookbackRange);
     if(regressionLine.isNull())
         return;
+    auto priceLineAngle = regressionLine.angle();
+    // for stupid qt we have to do this.
+    m_priceSlope = priceLineAngle < 180 ? -priceLineAngle : 360-priceLineAngle;
     m_middleLine = regressionLine;
     m_upperLine.setLine(m_middleLine.x1(), m_middleLine.y1()+m_channelWidthSTDDevMultiplier*standardDeviation, m_middleLine.x2(), m_middleLine.y2()+m_channelWidthSTDDevMultiplier*standardDeviation);
     m_lowerLine.setLine(m_middleLine.x1(), m_middleLine.y1()-m_channelWidthSTDDevMultiplier*standardDeviation, m_middleLine.x2(), m_middleLine.y2()-m_channelWidthSTDDevMultiplier*standardDeviation);
+    for(const auto &smoothingRange : std::as_const(m_requiredEMAs))
+    {
+        if(m_candlePricePoints.size() < smoothingRange)
+            continue;
+        calculateEMA(m_candlePricePoints, smoothingRange, m_candlePricePoints.size()-smoothingRange+1);
+    }
 }
 
 quint32 ChannelObserver::emaWorkingPointCount() const
@@ -175,15 +186,20 @@ void ChannelObserver::setEmaSmoothingPointCount(quint32 newEmaSmoothingPointCoun
     m_emaSmoothingPointCount = newEmaSmoothingPointCount;
 }
 
-QList<double> ChannelObserver::calculateEMA(const QList<double> &candlePricePoints)
+QList<double> ChannelObserver::calculateEMA(const QList<double> &candlePricePoints, quint32 emaSmoothingPointCount, quint32 emaWorkingPointCount)
 {
+    if(candlePricePoints.size() < emaSmoothingPointCount-1 + emaWorkingPointCount)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("In EMA calculation candlePricePoints of size %1 is less than the required minimum %2 (emaSmoothingPointCount=%3, emaWorkingPointCount=%4)").arg(candlePricePoints.size()).arg(emaSmoothingPointCount-1 + emaWorkingPointCount).arg(emaSmoothingPointCount).arg(emaWorkingPointCount));
+        return QList<double>();
+    }
     QList<double> outReal;
     outReal.resize(candlePricePoints.size());
     int outBegIdx, outNBElement;
     auto retCode = TA_EMA(0,
                           candlePricePoints.size() - 1,
                           candlePricePoints.constData(),
-                          static_cast<int>(m_emaSmoothingPointCount),
+                          static_cast<int>(emaSmoothingPointCount),
                           &outBegIdx,
                           &outNBElement,
                           outReal.data());
@@ -192,12 +208,13 @@ QList<double> ChannelObserver::calculateEMA(const QList<double> &candlePricePoin
         recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Failed EMA calculation at TA_EMA function with retCode %1").arg(retCode));
         return QList<double>();
     }
-    if(outNBElement < m_emaWorkingPointCount)
+    if(outNBElement < emaWorkingPointCount)
     {
         recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("In EMA calculation at TA_EMA function, outNBElement size of %1 is less than the expected %2").arg(outNBElement).arg(m_emaWorkingPointCount));
         return QList<double>();
     }
-    return outReal.sliced(0, outNBElement);
+    m_allEMAData[emaSmoothingPointCount] = outReal.sliced(0, outNBElement);
+    return m_allEMAData[emaSmoothingPointCount];
 }
 
 double ChannelObserver::targetEMARegionFraction() const
@@ -278,6 +295,11 @@ QLineF ChannelObserver::calculateRegressionLine(const QList<double> &candlePrice
     return QLineF {static_cast<double>(candlePricePoints.size() - 1 - lookbackRange + 1), regressionIntercept, static_cast<double>(candlePricePoints.size()-1), regressionSlope*(lookbackRange-1)+regressionIntercept};
 }
 
+double ChannelObserver::priceSlope() const
+{
+    return m_priceSlope;
+}
+
 double ChannelObserver::channelSlope() const
 {
     return m_channelSlope;
@@ -309,9 +331,63 @@ double ChannelObserver::calculateStandardDeviation(const QList<double> &candlePr
     return resultArray.first();
 }
 
+double ChannelObserver::channelHeight() const
+{
+    return m_channelHeight;
+}
+
 double ChannelObserver::normalizedChannelHeight() const
 {
     return m_normalizedChannelHeight;
+}
+
+bool ChannelObserver::isInsideChannel(double pricePoint) const
+{
+    return pricePoint <= m_upperLine.y2() && pricePoint >= m_lowerLine.y2();
+}
+
+bool ChannelObserver::isOverChannel(double pricePoint) const
+{
+    return pricePoint > m_upperLine.y2();
+}
+
+bool ChannelObserver::isUnderChannel(double pricePoint) const
+{
+    return pricePoint < m_lowerLine.y2();
+}
+
+bool ChannelObserver::isNearTop(double pricePoint) const
+{
+    double distanceFromTopLine = std::abs(pricePoint - m_upperLine.y2())/normalizationFactor;
+    return distanceFromTopLine/m_normalizedChannelHeight <= m_proximityThreshold;
+}
+
+bool ChannelObserver::isNearBottom(double pricePoint) const
+{
+    double distanceFromBottomLine = std::abs(pricePoint - m_lowerLine.y2())/normalizationFactor;
+    return distanceFromBottomLine/m_normalizedChannelHeight <= m_proximityThreshold;
+}
+
+QSet<quint32> ChannelObserver::requiredEMAs() const
+{
+    return m_requiredEMAs;
+}
+
+void ChannelObserver::setRequiredEMAs(const QSet<quint32> &newRequiredEMAs)
+{
+    m_requiredEMAs = newRequiredEMAs;
+}
+
+QHash<quint32, QList<double> > ChannelObserver::allEMAData() const
+{
+    return m_allEMAData;
+}
+
+QList<double> ChannelObserver::getEMAData(quint32 smoothingRange)
+{
+    if(!m_allEMAData.contains(smoothingRange))
+        return QVector<double>();
+    return m_allEMAData[smoothingRange];
 }
 
 double ChannelObserver::channelWidthSTDDevMultiplier() const
@@ -322,4 +398,14 @@ double ChannelObserver::channelWidthSTDDevMultiplier() const
 void ChannelObserver::setChannelWidthSTDDevMultiplier(double newChannelWidthSTDDevMultiplier)
 {
     m_channelWidthSTDDevMultiplier = newChannelWidthSTDDevMultiplier;
+}
+
+double ChannelObserver::proximityThreshold() const
+{
+    return m_proximityThreshold;
+}
+
+void ChannelObserver::setProximityThreshold(double newProximityThreshold)
+{
+    m_proximityThreshold = newProximityThreshold;
 }
