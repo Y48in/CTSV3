@@ -66,6 +66,17 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
     };
 
     auto genericInstantiator = [&](auto *obj) {
+        QObject::connect(obj, &StrategyModuleBase::initialized, this, [=, this]() {
+            const auto &subscribedAccountCredentialsSet = plugResultSubscriptions[strategyType][broker][environment][market][pair];
+            for(const auto &credential : subscribedAccountCredentialsSet)
+            {
+                if(!m_userAccounts.contains(credential))
+                    continue;
+                auto &targetUserAccountSptr = m_userAccounts[credential];
+                auto &targetStrategyRouterRef = targetUserAccountSptr->strategyRouter();
+                targetStrategyRouterRef.setStrategyInitializationStatus(strategyType, broker, environment, market, pair, true);
+            }
+        });
         auto tradeRawPtr = dynamic_cast<ITradeModule *>(obj);
         if(tradeRawPtr)
         {
@@ -188,6 +199,21 @@ void Manager::addUserStrategySubscription(UserAccountCredentials credentials, St
         return;
     auto &userAccount = m_userAccounts[credentials];
     plugResultSubscriptions[strategyType][broker][environment][market][pair].insert(credentials);
+    auto &strategyRouter = userAccount->strategyRouter();
+    strategyRouter.setStrategySubscriptionStatus(strategyType, broker, environment, market, pair, true);
+    if(activeStrategies.contains(strategyType)
+        && activeStrategies[strategyType].contains(broker)
+        && activeStrategies[strategyType][broker].contains(environment)
+        && activeStrategies[strategyType][broker][environment].contains(market)
+        && activeStrategies[strategyType][broker][environment][market].contains(pair))
+    {
+        const auto &targetStrategy = activeStrategies[strategyType][broker][environment][market][pair];
+        strategyRouter.setStrategyInitializationStatus(strategyType, broker, environment, market, pair, targetStrategy->isInitialized());
+    }
+    else
+    {
+        strategyRouter.setStrategyInitializationStatus(strategyType, broker, environment, market, pair, false);
+    }
 }
 
 void Manager::removeUserStrategySubscription(UserAccountCredentials credentials, StrategyType::StrategyTypeEnum strategyType, BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)
@@ -196,6 +222,9 @@ void Manager::removeUserStrategySubscription(UserAccountCredentials credentials,
         return;
     auto &userAccount = m_userAccounts[credentials];
     plugResultSubscriptions[strategyType][broker][environment][market][pair].remove(credentials);
+    auto &strategyRouter = userAccount->strategyRouter();
+    const auto &targetStrategy = activeStrategies[strategyType][broker][environment][market][pair];
+    strategyRouter.setStrategySubscriptionStatus(strategyType, broker, environment, market, pair, false);
 }
 
 void Manager::enableTradeBasedPriceModule(BrokerType::BrokerTypeEnum broker, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, TradingPair pair)

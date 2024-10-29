@@ -23,3 +23,13 @@ void StrategyModuleBase::setPair(TradingPair pair)
 {
     m_pair = pair;
 }
+
+bool StrategyModuleBase::isInitialized()
+{
+    return m_isInitialized;
+}
+
+void StrategyModuleBase::onInitialized()
+{
+    m_isInitialized = true;
+}

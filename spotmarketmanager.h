@@ -27,7 +27,11 @@ public:
     void setPriority(StrategyType::StrategyTypeEnum strategy, quint32 newPriority);
     void removePriority(StrategyType::StrategyTypeEnum strategy);
 
+    // useful for when we route a new strategy and no new profitplans are reported by that routed strategy yet and we want the old profitplan to end
+    void forceEndLastActiveProfitPlan(StrategyType::StrategyTypeEnum strategyType, TradingPair pair);
     void onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
+    void onStrategySubscriptionStatusChanged(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, bool subscribed);
+    void onStrategyInitializationStatusChanged(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, bool strategyInitialized);
     void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
     void onPriceAdded(const TradingPair &pair);
 
@@ -55,6 +59,7 @@ private:
     {
         StrategyType::StrategyTypeEnum strategy;
         QList<QMetaObject::Connection> connectionHandles;
+        QMetaObject::Connection finishHandle;
     };
     QHash<Currency, QMap<quint32, QHash<StrategyType::StrategyTypeEnum, QSharedPointer<ProfitPlan> > > > allProfitPlans;
     QHash<Currency, ActiveProfitPlan> activeProfitPlans;
@@ -63,6 +68,10 @@ private:
     QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > investedMarketsCategorizedAndSorted;
     QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > investableMarketsCategorizedAndSorted;
 
+    void handleProfitPlanInvestOpportunityOpenChanged(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QWeakPointer<ProfitPlan> profitPlanWeakPtr, bool newInvestOpportunityOpen);
+    void handleProfitPlanProfitabilityIndexChanged(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QWeakPointer<ProfitPlan> profitPlanWeakPtr, ReliableDouble oldProfitabilityIndex, ReliableDouble newProfitabilityIndex);
+    void handleProfitPlanFinished(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QWeakPointer<ProfitPlan> profitPlanWeakPtr);
+    void handlePullOutSignal(Currency baseCurrency, double availableAssetBalanceRateToSell);
     void connectSignalsAndReturnHandles(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QSharedPointer<ProfitPlan> profitPlan, QList<QMetaObject::Connection> &connectionHandles);
     inline void checkAndFillActivePlan(const Currency &baseCurrency, const StrategyType::StrategyTypeEnum &strategyType, const QSharedPointer<ProfitPlan> &profitPlan);
     inline bool attemptInvestment(const QSet<Currency> &baseCurrencies, const Currency &quoteCurrency, double &quoteQuantity);
@@ -71,6 +80,9 @@ private:
 
     bool ignoreMinisculeAssetBalances {true};
     double minisculeAssetBalanceValueThreshold {1.0};
+
+    QHash<Currency, QSet<StrategyType::StrategyTypeEnum> > subscribedStrategiesPerBaseCurrency;
+    QHash<StrategyType::StrategyTypeEnum, QSet<Currency> > initializedBaseCurrencies;
 };
 
 #endif // SPOTMARKETMANAGER_H

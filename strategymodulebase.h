@@ -17,9 +17,13 @@ public:
     void setEnvironment(BrokerEnvironment::BrokerEnvironmentEnum environment);
     void setMarket(MarketType::MarketTypeEnum market);
     void setPair(TradingPair pair);
+    // strategies that drive from this must emit this signal themselves whenever their initialization is completed
+    bool isInitialized();
 
 signals:
     void newProfitPlan(QSharedPointer<ProfitPlan> profitPlan);
+    // NOTE: if upon initialization, you have a profitplan ready, only emit this AFTER emitting newProfitPlan, so that the profitPlan would hold the assets already in the account and prevent the initialization from selling any pair that doesn't have a strategy
+    void initialized();
 
 protected:
     QSharedPointer<IBroker> m_broker;
@@ -27,7 +31,11 @@ protected:
     MarketType::MarketTypeEnum m_market;
     TradingPair m_pair;
 
+private slots:
+    void onInitialized();
+
 private:
+    bool m_isInitialized {false};
 };
 
 #endif // STRATEGYMODULEBASE_H

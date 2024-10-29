@@ -292,6 +292,13 @@ void SpotMarketManager::removePriority(StrategyType::StrategyTypeEnum strategy)
     }
 }
 
+void SpotMarketManager::forceEndLastActiveProfitPlan(StrategyType::StrategyTypeEnum strategyType, TradingPair pair)
+{
+    quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
+    const auto &profitPlan = allProfitPlans[pair.baseCurrency][strategyPriority][strategyType];
+    handleProfitPlanFinished(pair.baseCurrency, strategyType, profitPlan);
+}
+
 quint32 SpotMarketManager::getCurrentStrategyPriority(StrategyType::StrategyTypeEnum strategy)
 {
     if(strategyPriorities.contains(strategy))
@@ -300,87 +307,126 @@ quint32 SpotMarketManager::getCurrentStrategyPriority(StrategyType::StrategyType
         return strategyPrioritiesReverse.isEmpty() ? 1 : strategyPrioritiesReverse.lastKey()+1;
 }
 
+void SpotMarketManager::handleProfitPlanInvestOpportunityOpenChanged(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QWeakPointer<ProfitPlan> profitPlanWeakPtr, bool newInvestOpportunityOpen)
+{
+    auto profitPlanSptr = profitPlanWeakPtr.lock();
+    if(!profitPlanSptr)
+        return;
+    const auto &profitPlanMarketStatus = profitPlanSptr->marketStatus();
+    quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
+    if(newInvestOpportunityOpen)
+        investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].insert(baseCurrency);
+    else
+    {
+        investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].remove(baseCurrency);
+        if(investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].isEmpty())
+        {
+            investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority].remove(profitPlanSptr->profitabilityIndex());
+            if(investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority].isEmpty())
+                investableMarketsCategorizedAndSorted[profitPlanMarketStatus].remove(strategyPriority);
+        }
+    }
+}
+
+void SpotMarketManager::handleProfitPlanProfitabilityIndexChanged(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QWeakPointer<ProfitPlan> profitPlanWeakPtr, ReliableDouble oldProfitabilityIndex, ReliableDouble newProfitabilityIndex)
+{
+    auto profitPlanSptr = profitPlanWeakPtr.lock();
+    if(!profitPlanSptr)
+        return;
+    const auto &profitPlanMarketStatus = profitPlanSptr->marketStatus();
+    quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
+    auto applyNewProfitabilityIndex = [&](QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > &targetHash) {
+        if(!targetHash[profitPlanMarketStatus].contains(strategyPriority) || !targetHash[profitPlanMarketStatus][strategyPriority].contains(oldProfitabilityIndex) || !targetHash[profitPlanMarketStatus][strategyPriority][oldProfitabilityIndex].contains(baseCurrency))
+            return;
+        targetHash[profitPlanMarketStatus][strategyPriority][oldProfitabilityIndex].remove(baseCurrency);
+        if(targetHash[profitPlanMarketStatus][strategyPriority][oldProfitabilityIndex].isEmpty())
+            targetHash[profitPlanMarketStatus][strategyPriority].remove(oldProfitabilityIndex);
+        targetHash[profitPlanMarketStatus][strategyPriority][newProfitabilityIndex].insert(baseCurrency);
+    };
+    applyNewProfitabilityIndex(investedMarketsCategorizedAndSorted);
+    applyNewProfitabilityIndex(investableMarketsCategorizedAndSorted);
+}
+
+void SpotMarketManager::handleProfitPlanFinished(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QWeakPointer<ProfitPlan> profitPlanWeakPtr)
+{
+    auto profitPlanSptr = profitPlanWeakPtr.lock();
+    if(!profitPlanSptr)
+        return;
+    const auto &profitPlanMarketStatus = profitPlanSptr->marketStatus();
+    quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
+    auto removeFromHash = [&](QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > &sortedHash) -> bool {
+        if(!sortedHash[profitPlanMarketStatus].contains(strategyPriority) || !sortedHash[profitPlanMarketStatus][strategyPriority].contains(profitPlanSptr->profitabilityIndex()) || !sortedHash[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].contains(baseCurrency))
+            return false;
+        sortedHash[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].remove(baseCurrency);
+        if(sortedHash[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].isEmpty())
+        {
+            sortedHash[profitPlanMarketStatus][strategyPriority].remove(profitPlanSptr->profitabilityIndex());
+            if(sortedHash[profitPlanMarketStatus][strategyPriority].isEmpty())
+                sortedHash[profitPlanMarketStatus].remove(strategyPriority);
+        }
+        return true;
+    };
+    if(removeFromHash(investedMarketsCategorizedAndSorted))
+        investedOrphanCurrencies[baseCurrency.type].insert(baseCurrency);
+    removeFromHash(investableMarketsCategorizedAndSorted);
+    for(const auto &connectionHandle : std::as_const(activeProfitPlans[baseCurrency].connectionHandles))
+        QObject::disconnect(connectionHandle);
+    activeProfitPlans.remove(baseCurrency);
+    // switch to the next highest priority profit plan (only if user has enabled the corresponding option)
+    if(switchToNextAvailableStrategyUponFinish)
+    {
+        const auto &nextAvailableProfitPlansSortedByPriority = allProfitPlans[baseCurrency];
+        for(auto i = nextAvailableProfitPlansSortedByPriority.cbegin(), end = nextAvailableProfitPlansSortedByPriority.cend(); i != end; ++i)
+        {
+            const auto &priority = i.key();
+            const auto &strategiesHash = i.value();
+            for(auto j = strategiesHash.cbegin(), jend = strategiesHash.cend(); j != jend; ++j)
+            {
+                const auto &strategyType = j.key();
+                const auto &profitPlan = j.value();
+                checkAndFillActivePlan(baseCurrency, strategyType, profitPlan);
+                return;
+            }
+        }
+    }
+}
+
+void SpotMarketManager::handlePullOutSignal(Currency baseCurrency, double availableAssetBalanceRateToSell)
+{
+    double availableBase = availableAssetBalanceRateToSell * m_balanceManager.availableQuantity(baseCurrency);
+    for(auto i = investableMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin(), iend = investableMarketsCategorizedAndSorted[MarketStatus::Rising].cend(); i != iend; ++i)
+    {
+        const auto &priority = i.key();
+        const auto &currencySetsSortedByProfit = i.value();
+        auto j = currencySetsSortedByProfit.cend(), jBegin = currencySetsSortedByProfit.cbegin();
+        if(j != jBegin)
+        {
+            do {
+                --j;
+                const auto &profitabilityIndex = j.key();
+                const auto &currencies = j.value();
+                if(!attemptInvestment(currencies, baseCurrency, availableBase))
+                    return;
+            } while (j != jBegin);
+        }
+    }
+    if(!qFuzzyCompare(availableBase, 0))
+        emit createMarketSellOrder(TradingPair {baseCurrency, m_referenceCurrency}, availableAssetBalanceRateToSell * availableBase);
+}
+
 void SpotMarketManager::connectSignalsAndReturnHandles(const Currency &baseCurrency, StrategyType::StrategyTypeEnum strategyType, QSharedPointer<ProfitPlan> profitPlan, QList<QMetaObject::Connection> &connectionHandles)
 {
+    connectionHandles.clear();
     QWeakPointer<ProfitPlan> profitPlanWeakPtr {profitPlan};
 
     connectionHandles.append(QObject::connect(profitPlan.get(), &ProfitPlan::investOpportunityOpenChanged, this, [=, this](bool newInvestOpportunityOpen) {
-        auto profitPlanSptr = profitPlanWeakPtr.lock();
-        if(!profitPlanSptr)
-            return;
-        const auto &profitPlanMarketStatus = profitPlanSptr->marketStatus();
-        quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
-        if(newInvestOpportunityOpen)
-            investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].insert(baseCurrency);
-        else
-        {
-            investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].remove(baseCurrency);
-            if(investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].isEmpty())
-            {
-                investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority].remove(profitPlanSptr->profitabilityIndex());
-                if(investableMarketsCategorizedAndSorted[profitPlanMarketStatus][strategyPriority].isEmpty())
-                    investableMarketsCategorizedAndSorted[profitPlanMarketStatus].remove(strategyPriority);
-            }
-        }
+        handleProfitPlanInvestOpportunityOpenChanged(baseCurrency, strategyType, profitPlanWeakPtr, newInvestOpportunityOpen);
     }));
     connectionHandles.append(QObject::connect(profitPlan.get(), &ProfitPlan::profitabilityIndexChanged, this, [=, this](ReliableDouble oldProfitabilityIndex, ReliableDouble newProfitabilityIndex) {
-        auto profitPlanSptr = profitPlanWeakPtr.lock();
-        if(!profitPlanSptr)
-            return;
-        const auto &profitPlanMarketStatus = profitPlanSptr->marketStatus();
-        quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
-        auto applyNewProfitabilityIndex = [&](QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > &targetHash) {
-            if(!targetHash[profitPlanMarketStatus].contains(strategyPriority) || !targetHash[profitPlanMarketStatus][strategyPriority].contains(oldProfitabilityIndex) || !targetHash[profitPlanMarketStatus][strategyPriority][oldProfitabilityIndex].contains(baseCurrency))
-                return;
-            targetHash[profitPlanMarketStatus][strategyPriority][oldProfitabilityIndex].remove(baseCurrency);
-            if(targetHash[profitPlanMarketStatus][strategyPriority][oldProfitabilityIndex].isEmpty())
-                targetHash[profitPlanMarketStatus][strategyPriority].remove(oldProfitabilityIndex);
-            targetHash[profitPlanMarketStatus][strategyPriority][newProfitabilityIndex].insert(baseCurrency);
-        };
-        applyNewProfitabilityIndex(investedMarketsCategorizedAndSorted);
-        applyNewProfitabilityIndex(investableMarketsCategorizedAndSorted);
+        handleProfitPlanProfitabilityIndexChanged(baseCurrency, strategyType, profitPlanWeakPtr, oldProfitabilityIndex, newProfitabilityIndex);
     }));
     connectionHandles.append(QObject::connect(profitPlan.get(), &ProfitPlan::planFinished, this, [=, this]() {
-        auto profitPlanSptr = profitPlanWeakPtr.lock();
-        if(!profitPlanSptr)
-            return;
-        const auto &profitPlanMarketStatus = profitPlanSptr->marketStatus();
-        quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
-        auto removeFromHash = [&](QHash<MarketStatus::MarketStatusEnum, QMap<quint32, QMap<ReliableDouble, QSet<Currency> > > > &sortedHash) -> bool {
-            if(!sortedHash[profitPlanMarketStatus].contains(strategyPriority) || !sortedHash[profitPlanMarketStatus][strategyPriority].contains(profitPlanSptr->profitabilityIndex()) || !sortedHash[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].contains(baseCurrency))
-                return false;
-            sortedHash[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].remove(baseCurrency);
-            if(sortedHash[profitPlanMarketStatus][strategyPriority][profitPlanSptr->profitabilityIndex()].isEmpty())
-            {
-                sortedHash[profitPlanMarketStatus][strategyPriority].remove(profitPlanSptr->profitabilityIndex());
-                if(sortedHash[profitPlanMarketStatus][strategyPriority].isEmpty())
-                    sortedHash[profitPlanMarketStatus].remove(strategyPriority);
-            }
-            return true;
-        };
-        if(removeFromHash(investedMarketsCategorizedAndSorted))
-            investedOrphanCurrencies[baseCurrency.type].insert(baseCurrency);
-        removeFromHash(investableMarketsCategorizedAndSorted);
-        for(const auto &connectionHandle : std::as_const(activeProfitPlans[baseCurrency].connectionHandles))
-            QObject::disconnect(connectionHandle);
-        activeProfitPlans.remove(baseCurrency);
-        // switch to the next highest priority profit plan (only if user has enabled the corresponding option)
-        if(switchToNextAvailableStrategyUponFinish)
-        {
-            const auto &nextAvailableProfitPlansSortedByPriority = allProfitPlans[baseCurrency];
-            for(auto i = nextAvailableProfitPlansSortedByPriority.cbegin(), end = nextAvailableProfitPlansSortedByPriority.cend(); i != end; ++i)
-            {
-                const auto &priority = i.key();
-                const auto &strategiesHash = i.value();
-                for(auto j = strategiesHash.cbegin(), jend = strategiesHash.cend(); j != jend; ++j)
-                {
-                    const auto &strategyType = j.key();
-                    const auto &profitPlan = j.value();
-                    checkAndFillActivePlan(baseCurrency, strategyType, profitPlan);
-                    return;
-                }
-            }
-        }
+        handleProfitPlanFinished(baseCurrency, strategyType, profitPlanWeakPtr);
     }));
     connectionHandles.append(QObject::connect(profitPlan.get(), &ProfitPlan::investSignal, this, [=, this](double investableBalanceRateToUse) {
         auto profitPlanSptr = profitPlanWeakPtr.lock();
@@ -390,25 +436,7 @@ void SpotMarketManager::connectSignalsAndReturnHandles(const Currency &baseCurre
         attemptGlobalInvestment(strategyType, profitPlanSptr->investOpportunityOpen(), baseCurrency, investableBalanceRateToUse);
     }));
     connectionHandles.append(QObject::connect(profitPlan.get(), &ProfitPlan::pullOutSignal, this, [=, this](double availableAssetBalanceRateToSell) {
-        double availableBase = availableAssetBalanceRateToSell * m_balanceManager.availableQuantity(baseCurrency);
-        for(auto i = investableMarketsCategorizedAndSorted[MarketStatus::Rising].cbegin(), iend = investableMarketsCategorizedAndSorted[MarketStatus::Rising].cend(); i != iend; ++i)
-        {
-            const auto &priority = i.key();
-            const auto &currencySetsSortedByProfit = i.value();
-            auto j = currencySetsSortedByProfit.cend(), jBegin = currencySetsSortedByProfit.cbegin();
-            if(j != jBegin)
-            {
-                do {
-                    --j;
-                    const auto &profitabilityIndex = j.key();
-                    const auto &currencies = j.value();
-                    if(!attemptInvestment(currencies, baseCurrency, availableBase))
-                        return;
-                } while (j != jBegin);
-            }
-        }
-        if(!qFuzzyCompare(availableBase, 0))
-            emit createMarketSellOrder(TradingPair {baseCurrency, m_referenceCurrency}, availableAssetBalanceRateToSell * availableBase);
+        handlePullOutSignal(baseCurrency, availableAssetBalanceRateToSell);
     }));
 }
 
@@ -478,18 +506,74 @@ void SpotMarketManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum
     const auto &profitPlanMarketStatus = profitPlan->marketStatus();
     quint32 newStrategyPriority = getCurrentStrategyPriority(strategyType);
 
-    if(!allProfitPlans[baseCurrency][newStrategyPriority].contains(strategyType))
+    bool alreadyExists {false};
+    if(allProfitPlans[baseCurrency][newStrategyPriority].contains(strategyType))
     {
-        allProfitPlans[baseCurrency][newStrategyPriority][strategyType] = profitPlan;
-        QObject::connect(profitPlan.get(), &ProfitPlan::planFinished, this, [=, this]() {
-            QTimer::singleShot(0, this, [=, this]() {
-                quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
-                allProfitPlans[baseCurrency][strategyPriority].remove(strategyType);
-                if(allProfitPlans[baseCurrency][strategyPriority].isEmpty())
-                    allProfitPlans[baseCurrency].remove(strategyPriority);
-            });
+        alreadyExists = true;
+        // disconnect signals connected to lambdas and connect new ones
+        auto &connectionHandles = activeProfitPlans[baseCurrency].connectionHandles;
+        for(const auto &connectionHandle : std::as_const(connectionHandles))
+        {
+            QObject::disconnect(connectionHandle);
+        }
+        const auto &oldFinishHandle = activeProfitPlans[baseCurrency].finishHandle;
+        QObject::disconnect(oldFinishHandle);
+        handleProfitPlanInvestOpportunityOpenChanged(baseCurrency, strategyType, profitPlan, profitPlan->investOpportunityOpen());
+        const auto &oldProfitPlan = allProfitPlans[baseCurrency][newStrategyPriority][strategyType];
+        handleProfitPlanProfitabilityIndexChanged(baseCurrency, strategyType, profitPlan, oldProfitPlan->profitabilityIndex(), profitPlan->profitabilityIndex());
+    }
+    allProfitPlans[baseCurrency][newStrategyPriority][strategyType] = profitPlan;
+    activeProfitPlans[baseCurrency].finishHandle = QObject::connect(profitPlan.get(), &ProfitPlan::planFinished, this, [=, this]() {
+        QTimer::singleShot(0, this, [=, this]() {
+            quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
+            allProfitPlans[baseCurrency][strategyPriority].remove(strategyType);
+            if(allProfitPlans[baseCurrency][strategyPriority].isEmpty())
+                allProfitPlans[baseCurrency].remove(strategyPriority);
         });
+    });
+    if(alreadyExists)
+    {
+        auto &connectionHandles = activeProfitPlans[baseCurrency].connectionHandles;
+        connectSignalsAndReturnHandles(baseCurrency, strategyType, profitPlan, connectionHandles);
+    }
+    else
+    {
         checkAndFillActivePlan(baseCurrency, strategyType, profitPlan);
+    }
+}
+
+void SpotMarketManager::onStrategySubscriptionStatusChanged(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, bool subscribed)
+{
+    if(pair.quoteCurrency.type != CoinType::StableCoin)
+        return;
+    if(subscribed)
+    {
+        subscribedStrategiesPerBaseCurrency[pair.baseCurrency].insert(strategyType);
+        const auto &availableBalance = m_balanceManager.availableQuantity(pair.baseCurrency);
+        if(!qFuzzyCompare(availableBalance, 0))
+            onBalanceAvailableChanged(pair.baseCurrency, availableBalance);
+    }
+    else
+    {
+        subscribedStrategiesPerBaseCurrency[pair.baseCurrency].remove(strategyType);
+        initializedBaseCurrencies[strategyType].remove(pair.baseCurrency);
+    }
+}
+
+void SpotMarketManager::onStrategyInitializationStatusChanged(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, bool strategyInitialized)
+{
+    if(pair.quoteCurrency.type != CoinType::StableCoin)
+        return;
+    if(strategyInitialized)
+    {
+        initializedBaseCurrencies[strategyType].insert(pair.baseCurrency);
+        const auto &availableBalance = m_balanceManager.availableQuantity(pair.baseCurrency);
+        if(!qFuzzyCompare(availableBalance, 0))
+            onBalanceAvailableChanged(pair.baseCurrency, availableBalance);
+    }
+    else
+    {
+        initializedBaseCurrencies[strategyType].remove(pair.baseCurrency);
     }
 }
 
@@ -614,14 +698,40 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
         {
             insertIntoHashes();
         }
-        // TODO: if active profit plan exists, compare current newQuantity to allowed investable, and if difference is more than 10%, invest/sell it
-        // if active profit plan does not exist, only sell it if this broker market pair has an active strategy but no active profit plan AND that strategy is initialized (add initialized signal to strategybase), and this quantity's value is more than minisculeAssetBalanceValueThreshold
-        if(activeProfitPlans.contains(changedCurrency))
+        // for when order request misses due to disconnection (first case), or at program startup (second case). correct transactions will be filtered with the currencyReferenceValue > minisculeAssetBalanceValueThreshold condition
+        if(currencyReferenceValue > minisculeAssetBalanceValueThreshold)
         {
-            const auto &activeStrategy = activeProfitPlans[changedCurrency].strategy;
-            auto currentActiveStrategyPriority = getCurrentStrategyPriority(activeStrategy);
-            const auto &activeProfitPlan = allProfitPlans[changedCurrency][currentActiveStrategyPriority][activeStrategy];
-            double currentTotalInvestedRateByProfitPlan = activeProfitPlan->currentTotalInvestmentRate();
+            // TODO: if active profit plan exists, compare current newQuantity to allowed investable, and if difference is more than 10%, invest/sell it
+            // NOTE: this case abandoned because of high computation requirement for now (because we also need to do this for stablecoin reference currency and upon any change in it, check all base currencies for eligibility). besides, we only placed this to not lose money upon holding stablecoins, so some missed orders are acceptable for now
+            if(activeProfitPlans.contains(changedCurrency))
+            {
+                const auto &activeStrategy = activeProfitPlans[changedCurrency].strategy;
+                auto currentActiveStrategyPriority = getCurrentStrategyPriority(activeStrategy);
+                const auto &activeProfitPlan = allProfitPlans[changedCurrency][currentActiveStrategyPriority][activeStrategy];
+                double currentTotalInvestedRateByProfitPlan = activeProfitPlan->currentTotalInvestmentRate();
+                // m_balanceManager.isInvestLimited()
+            }
+            // if active profit plan does not exist, only sell it if this strategy and pair is initialized, and this quantity's value is more than minisculeAssetBalanceValueThreshold
+            else
+            {
+                bool allSubscribedStrategiesInitialized {true};
+                if(subscribedStrategiesPerBaseCurrency.contains(changedCurrency))
+                {
+                    const auto &subscribedStrategies = subscribedStrategiesPerBaseCurrency[changedCurrency];
+                    for(const auto &subscribedStrategy : std::as_const(subscribedStrategies))
+                    {
+                        if(!initializedBaseCurrencies.contains(subscribedStrategy) || !initializedBaseCurrencies[subscribedStrategy].contains(changedCurrency))
+                        {
+                            allSubscribedStrategiesInitialized = false;
+                            break;
+                        }
+                    }
+                }
+                if(allSubscribedStrategiesInitialized)
+                {
+                    handlePullOutSignal(changedCurrency, 1);
+                }
+            }
         }
     }
 }

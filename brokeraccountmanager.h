@@ -46,6 +46,8 @@ public:
     SpotMarketManager *spotMarketManager();
 
     void onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
+    void onStrategySubscriptionStatusChanged(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, bool subscribed);
+    void onStrategyInitializationStatusChanged(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, bool strategyInitialized);
     void onSpotBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance);
     void onSpotBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances);
 
