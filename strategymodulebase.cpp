@@ -2,7 +2,9 @@
 
 StrategyModuleBase::StrategyModuleBase(QObject *parent)
     : QObject{parent}
-{}
+{
+    QObject::connect(this, &StrategyModuleBase::initialized, this, &StrategyModuleBase::onInitialized);
+}
 
 void StrategyModuleBase::setBroker(QSharedPointer<IBroker> broker)
 {

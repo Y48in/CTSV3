@@ -523,14 +523,6 @@ void SpotMarketManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum
         handleProfitPlanProfitabilityIndexChanged(baseCurrency, strategyType, profitPlan, oldProfitPlan->profitabilityIndex(), profitPlan->profitabilityIndex());
     }
     allProfitPlans[baseCurrency][newStrategyPriority][strategyType] = profitPlan;
-    activeProfitPlans[baseCurrency].finishHandle = QObject::connect(profitPlan.get(), &ProfitPlan::planFinished, this, [=, this]() {
-        QTimer::singleShot(0, this, [=, this]() {
-            quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
-            allProfitPlans[baseCurrency][strategyPriority].remove(strategyType);
-            if(allProfitPlans[baseCurrency][strategyPriority].isEmpty())
-                allProfitPlans[baseCurrency].remove(strategyPriority);
-        });
-    });
     if(alreadyExists)
     {
         auto &connectionHandles = activeProfitPlans[baseCurrency].connectionHandles;
@@ -540,6 +532,14 @@ void SpotMarketManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum
     {
         checkAndFillActivePlan(baseCurrency, strategyType, profitPlan);
     }
+    activeProfitPlans[baseCurrency].finishHandle = QObject::connect(profitPlan.get(), &ProfitPlan::planFinished, this, [=, this]() {
+        // QTimer::singleShot(0, this, [=, this]() {
+        // });
+        quint32 strategyPriority = getCurrentStrategyPriority(strategyType);
+        allProfitPlans[baseCurrency][strategyPriority].remove(strategyType);
+        if(allProfitPlans[baseCurrency][strategyPriority].isEmpty())
+            allProfitPlans[baseCurrency].remove(strategyPriority);
+    });
 }
 
 void SpotMarketManager::onStrategySubscriptionStatusChanged(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, bool subscribed)
@@ -549,6 +549,8 @@ void SpotMarketManager::onStrategySubscriptionStatusChanged(StrategyType::Strate
     if(subscribed)
     {
         subscribedStrategiesPerBaseCurrency[pair.baseCurrency].insert(strategyType);
+        if(!initializedBaseCurrencies[strategyType].contains(pair.baseCurrency))
+            return;
         const auto &availableBalance = m_balanceManager.availableQuantity(pair.baseCurrency);
         if(!qFuzzyCompare(availableBalance, 0))
             onBalanceAvailableChanged(pair.baseCurrency, availableBalance);
@@ -815,6 +817,7 @@ bool SpotMarketManager::attemptInvestment(const QSet<Currency> &baseCurrencies, 
 
 void SpotMarketManager::attemptGlobalInvestment(StrategyType::StrategyTypeEnum strategyType, bool investOpportunityOpen, Currency baseCurrency, double rateToUse)
 {
+    // unnecessary alias. i got overwhelmed while writing this. you can delete this or use this alias instead of ref member variable everywhere in this function
     const Currency &quoteCurrency = m_referenceCurrency;
     double quoteQuantity = m_balanceManager.availableQuantity(m_referenceCurrency);
 

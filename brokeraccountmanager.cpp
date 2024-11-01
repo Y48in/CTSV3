@@ -64,13 +64,18 @@ void BrokerAccountManager::setBrokerObject(QSharedPointer<IBroker> brokerSptr)
 void BrokerAccountManager::setPriceTrackers(QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > priceTrackers)
 {
     m_priceTrackers = priceTrackers;
-    spotBalanceManager.setPriceTracker(m_priceTrackers[MarketType::Spot]);
+    m_spotBalanceManager.setPriceTracker(m_priceTrackers[MarketType::Spot]);
     m_spotMarketManager.setPriceTracker(m_priceTrackers[MarketType::Spot]);
 }
 
 SpotMarketManager *BrokerAccountManager::spotMarketManager()
 {
     return &m_spotMarketManager;
+}
+
+SpotBalanceManager *BrokerAccountManager::spotBalanceManager()
+{
+    return &m_spotBalanceManager;
 }
 
 void BrokerAccountManager::onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan)
@@ -129,10 +134,10 @@ void BrokerAccountManager::onStrategyInitializationStatusChanged(StrategyType::S
 
 void BrokerAccountManager::onSpotBalanceChanged(Currency currency, SpotCurrencyBalanceStatus newBalance)
 {
-    spotBalanceManager.onBalanceChanged(currency, newBalance);
+    m_spotBalanceManager.onBalanceChanged(currency, newBalance);
 }
 
 void BrokerAccountManager::onSpotBalancesFetched(QHash<Currency, SpotCurrencyBalanceStatus> balances)
 {
-    spotBalanceManager.onBalancesFetched(balances);
+    m_spotBalanceManager.onBalancesFetched(balances);
 }

@@ -44,6 +44,7 @@ public:
     void setPriceTrackers(QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > priceTrackers);
 
     SpotMarketManager *spotMarketManager();
+    SpotBalanceManager *spotBalanceManager();
 
     void onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
     void onStrategySubscriptionStatusChanged(StrategyType::StrategyTypeEnum strategyType, MarketType::MarketTypeEnum market, TradingPair pair, bool subscribed);
@@ -62,8 +63,8 @@ private:
     BrokerType::BrokerTypeEnum m_brokerType;
     BrokerEnvironment::BrokerEnvironmentEnum m_environment;
     // --------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-    SpotBalanceManager spotBalanceManager;
-    SpotMarketManager m_spotMarketManager {spotBalanceManager};
+    SpotBalanceManager m_spotBalanceManager;
+    SpotMarketManager m_spotMarketManager {m_spotBalanceManager};
     QSharedPointer<OrderManagerBase> orderManager;
 };
 

@@ -10,8 +10,11 @@ class CurrencyName : public QObject
     Q_OBJECT
 public:
     enum CurrencyNameEnum {
-        BTC,
         USDT,
+        BTC,
+        ETH,
+        SOL,
+        BNB,
         Unknown
     };
     Q_ENUM(CurrencyNameEnum)
@@ -50,12 +53,11 @@ public:
     constexpr static CoinType::CoinTypeEnum getCoinType(CurrencyName::CurrencyNameEnum currency)
     {
         switch (currency) {
-        case CurrencyName::BTC:
-            return CoinType::BackedCoin;
-            break;
-        case CurrencyName::USDT:
-            return CoinType::StableCoin;
-            break;
+        case CurrencyName::USDT: return CoinType::StableCoin;
+        case CurrencyName::BTC: return CoinType::BackedCoin;
+        case CurrencyName::ETH: return CoinType::BackedCoin;
+        case CurrencyName::SOL: return CoinType::BackedCoin;
+        case CurrencyName::BNB: return CoinType::BackedCoin;
         default:
             return CoinType::ShitCoin;
         }

@@ -23,23 +23,25 @@ public:
     void setPriceTracker(QSharedPointer<PriceTracker> priceTracker);
 
     // priority set function. upon setting new priority, aside from updating strategyPriorities and strategyPrioritiesReverse, update lowestPriority and investedMarketsCategorizedAndSorted and investableMarketsCategorizedAndSorted and allProfitPlans
-    inline void applyPriorityChanges(StrategyType::StrategyTypeEnum strategy, quint32 newPriority);
+    // inline void applyPriorityChanges(StrategyType::StrategyTypeEnum strategy, quint32 newPriority);
     void setPriority(StrategyType::StrategyTypeEnum strategy, quint32 newPriority);
     void removePriority(StrategyType::StrategyTypeEnum strategy);
 
     // useful for when we route a new strategy and no new profitplans are reported by that routed strategy yet and we want the old profitplan to end
     void forceEndLastActiveProfitPlan(StrategyType::StrategyTypeEnum strategyType, TradingPair pair);
+
+public slots:
     void onMarketPairProfitPlanSet(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, QSharedPointer<ProfitPlan> profitPlan);
     void onStrategySubscriptionStatusChanged(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, bool subscribed);
     void onStrategyInitializationStatusChanged(StrategyType::StrategyTypeEnum strategyType, TradingPair pair, bool strategyInitialized);
-    void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
-    void onPriceAdded(const TradingPair &pair);
 
 signals:
     void createMarketBuyOrder(TradingPair pair, double quoteQuantity);
     void createMarketSellOrder(TradingPair pair, double baseQuantity);
 
 private slots:
+    void onBalanceAvailableChanged(Currency changedCurrency, double newQuantity);
+    void onPriceAdded(const TradingPair &pair);
 
 private:
     inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const

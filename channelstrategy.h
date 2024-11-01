@@ -39,8 +39,17 @@ private:
     };
     QMap<Timeframe::TimeframeEnum, QSharedPointer<ObserverPack> > m_observerPacks;
     QSharedPointer<ProfitPlan> activeProfitPlan;
-    void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex);
+    void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen);
     void reset();
+    double m_minimumSmallChannelNormalizedHeight {0.007};
+    // unused for now
+    double m_minNormalizedChannelSlopeAllowTrading {0.00002};
+    double m_normalizedChannelSlopeForceLongThreshold {0.00008};
+    double m_normalizedChannelSlopeForceLongHoldCoefficient {0.8};
+    double m_normalizedStopLossThreshold {0.005};
+    double m_entryPrice {0};
+    bool wasInSellZone {false};
+    inline bool checkBuy(double currentPrice);
 };
 
 #endif // CHANNELSTRATEGY_H

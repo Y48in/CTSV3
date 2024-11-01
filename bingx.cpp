@@ -75,7 +75,7 @@ void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::Brok
         // indicates a successful response
         if(statusCode == 200)
         {
-            recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 received requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+            recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 received requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
             auto digestObjectRawPtr = dynamic_cast<ICandleHistoryDigest *>(recipientContext);
             if(!digestObjectRawPtr)
                 return;
@@ -143,13 +143,13 @@ void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::Brok
         parameters.insert("endTime", QStringLiteral("%1").arg(endTime.toMSecsSinceEpoch()));
     if(limit != 0)
         parameters.insert("limit", QStringLiteral("%1").arg(limit));
-    recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
+    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
     prepareAndSendAPIRequest(recipientContext, environment, market, "requestCandleData", "/openApi/spot/v2/market/kline", HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::NONE, responseHandler);
 }
 
 void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<BingXSpotOrder> spotOrder)
 {
-    static RateLimit endpointSpecificLimit {1000, 4};
+    static RateLimit endpointSpecificLimit {1000, 2};
     if(!endpointSpecificLimit.canUseLimit(1))
     {
         recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. BUT endpoint specific rate limit reached. Queuing it for next interval").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));

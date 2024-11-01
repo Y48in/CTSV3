@@ -17,6 +17,7 @@ class CandlePricePointCalculationMethod : public QObject
     Q_OBJECT
 public:
     enum CandlePricePointCalculationMethodEnum {
+        Open,
         HLC3
     };
     Q_ENUM(CandlePricePointCalculationMethodEnum)
@@ -50,7 +51,7 @@ public:
     void setProximityThreshold(double newProximityThreshold);
 
     double priceSlope() const;
-    double channelSlope() const;
+    double normalizedPriceSlope() const;
     double channelHeight() const;
     double normalizedChannelHeight() const;
     // whether the target price point is inside channel. assumed the price point is after last closed candle (assume the last candle is always open)
@@ -64,7 +65,13 @@ public:
     void setRequiredEMAs(const QSet<quint32> &newRequiredEMAs);
 
     QHash<quint32, QList<double> > allEMAData() const;
-    QList<double> getEMAData(quint32 smoothingRange);
+    QList<double> getEMAData(quint32 smoothingRange) const;
+
+    QLineF middleLine() const;
+    QLineF upperLine() const;
+    QLineF lowerLine() const;
+    qsizetype targetChannelLookbackRange() const;
+    double normalizationFactor() const;
 
 signals:
     // emitted if the new candle open time is not what we expected. will not be emitted again at the moment that we replace all candle data
@@ -82,8 +89,8 @@ private:
     QMap<QDateTime, CandleData> m_candleData;
     CandlePricePointCalculationMethod::CandlePricePointCalculationMethodEnum m_candlePricePointCalculationMethod {CandlePricePointCalculationMethod::HLC3};
     inline double getPricePoint(const CandleData &candleData) const;
-    CandlePricePointCalculationMethod::CandlePricePointCalculationMethodEnum m_normalizationPricePointCalculationMethod {CandlePricePointCalculationMethod::HLC3};
-    inline double getNormalizationFactor() const;
+    CandlePricePointCalculationMethod::CandlePricePointCalculationMethodEnum m_normalizationPricePointCalculationMethod {CandlePricePointCalculationMethod::Open};
+    inline double getNormalizationFactor(const QList<double> &candlePricePoints, qsizetype lookbackRange) const;
     QList<double> m_candlePricePoints;
     void processCandleDataChanged();
     quint32 m_emaWorkingPointCount {200};
@@ -92,12 +99,13 @@ private:
     double m_targetEMARegionFraction {0.3};
     // return how many of the last data points we need
     qsizetype determineLookbackRange(const QList<double> &ema);
-    double normalizationFactor;
-    qsizetype scalingFactor;
+    qsizetype m_targetChannelLookbackRange {0};
+    double m_normalizationFactor;
+    // qsizetype scalingFactor;
     QLineF calculateRegressionLine(const QList<double> &candlePricePoints, qsizetype lookbackRange);
     QLineF m_middleLine;
-    double m_channelSlope;
     double m_priceSlope;
+    double m_normalizedPriceSlope;
     QLineF m_upperLine;
     QLineF m_lowerLine;
     double calculateStandardDeviation(const QList<double> &candlePricePoints, qsizetype lookbackRange);

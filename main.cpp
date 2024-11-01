@@ -15,6 +15,7 @@
 #include <ta_libc.h>
 #include <QDebug>
 #include <QLineF>
+#include "ctstester.h"
 
 // void calculateLinearRegression(const QVector<double> &data, int period) {
 //     // Prepare output for LINEARREG
@@ -94,7 +95,7 @@ int main(int argc, char *argv[])
 
 
     // BingX bingx;
-    // BrokerAccountCredentials credentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
+    // BrokerAccountCredentials credentials {"Ghy1uyUUdusyYrlnvOex4H5swNBJbKXGKuLyNFZAF9sxBMoDDDNgZDXy4LUDKpJ6lHHg94gBWkONlEXy7g", "KMBwP5QCKm8izLvmb0NrfyIsARqACiQ9LhiFjzm5R7fxZvxUxxUOJ5HMok5P6NTV3HITxdxWVIsornhpXZDA"};
     // QTimer::singleShot(0, &bingx, [&]() {
     //     bingx.openPrivateStream(BrokerEnvironment::MainNet, credentials, MarketType::Spot);
     // });
@@ -119,18 +120,151 @@ int main(int argc, char *argv[])
     // });
 
 
-    // QSharedPointer<Manager> manager {new Manager};
-    // TradingPair tradingPair {Currency {CurrencyName::BTC}, Currency {CurrencyName::USDT}};
-    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
+    // CTSTester tester;
+    // tester.testSpotMarketManagerMultiPairSamePriorityAllInAllOut();
+    // tester.testSpotMarketManagerMultiPairSamePriorityAllInAllOut();
 
-    // UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
-    // manager->addUserAccount(userAccountCredentials);
-    // auto userAccount = manager->userAccount(userAccountCredentials);
-    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, tradingPair);
 
-    // BrokerAccountCredentials brokerAccountCredentials {"JnPW2jkWUZ2YLV4PNSOh7t0gxXtM6tbkcdxOmpJyEej2Cu75L3f84ZhroCPJvJfcM4ShULB2ZAWHIu1dsw", "wz5rhBbhO3u02mpG9FxiGtDlmjXa209NFqUsGeMZHrG123Wf0EiNV5s4HhB48VbHr5t7IOQG2EpBHoeWlxHPTg"};
-    // userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
-    // auto brokerAccount = userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
+
+
+    QSharedPointer<Manager> manager {new Manager};
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::BTC, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::ETH, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::SOL, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::BNB, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"XRP"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"DOGE"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ADA"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"AVAX"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"SHIB"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LINK"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"DOT"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"NEAR"}, CurrencyName::USDT});
+    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LEO"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"SUI"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LTC"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"TAO"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"APT"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ICP"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FET"}, CurrencyName::USDT});
+    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"KASE"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"POL"}, CurrencyName::USDT});
+    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"XMR"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"RENDER"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ETC"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"WIF"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"XLM"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"STX"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"OKB"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"IMX"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"AAVE"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"OP"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FIL"}, CurrencyName::USDT});
+    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"CRO"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"INJ"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"MNT"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ARB"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"HBAR"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FTM"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"RUNE"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ATOM"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"SEI"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"GRT"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"BONK"}, CurrencyName::USDT});
+    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"BGB"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FLOKI"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"THETA"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"AR"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"TIA"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"HNT"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"PYTH"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"JUP"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"WLD"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ALGO"}, CurrencyName::USDT});
+    // manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"MATIC"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ONDO"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LDO"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"JASMY"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ENA"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FLOW"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"NOT"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"STRK"}, CurrencyName::USDT});
+    manager->enableStrategy(StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"BEAM"}, CurrencyName::USDT});
+
+    UserAccountCredentials userAccountCredentials {"1", "BingX MainNet test account"};
+    manager->addUserAccount(userAccountCredentials);
+    auto userAccount = manager->userAccount(userAccountCredentials);
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::BTC, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::ETH, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::SOL, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {CurrencyName::BNB, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"XRP"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"DOGE"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ADA"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"AVAX"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"SHIB"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LINK"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"DOT"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"NEAR"}, CurrencyName::USDT});
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LEO"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"SUI"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LTC"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"TAO"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"APT"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ICP"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FET"}, CurrencyName::USDT});
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"KASE"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"POL"}, CurrencyName::USDT});
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"XMR"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"RENDER"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ETC"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"WIF"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"XLM"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"STX"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"OKB"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"IMX"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"AAVE"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"OP"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FIL"}, CurrencyName::USDT});
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"CRO"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"INJ"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"MNT"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ARB"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"HBAR"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FTM"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"RUNE"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ATOM"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"SEI"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"GRT"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"BONK"}, CurrencyName::USDT});
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"BGB"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FLOKI"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"THETA"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"AR"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"TIA"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"HNT"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"PYTH"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"JUP"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"WLD"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ALGO"}, CurrencyName::USDT});
+    // manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"MATIC"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ONDO"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"LDO"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"JASMY"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"ENA"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"FLOW"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"NOT"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"STRK"}, CurrencyName::USDT});
+    manager->addUserStrategySubscription(userAccountCredentials, StrategyType::Channel, BrokerType::BingX, BrokerEnvironment::MainNet, MarketType::Spot, {Currency {"BEAM"}, CurrencyName::USDT});
+
+    BrokerAccountCredentials brokerAccountCredentials {"Ghy1uyUUdusyYrlnvOex4H5swNBJbKXGKuLyNFZAF9sxBMoDDDNgZDXy4LUDKpJ6lHHg94gBWkONlEXy7g", "KMBwP5QCKm8izLvmb0NrfyIsARqACiQ9LhiFjzm5R7fxZvxUxxUOJ5HMok5P6NTV3HITxdxWVIsornhpXZDA"};
+    userAccount->addBrokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
+    auto brokerAccount = userAccount->brokerAccount(BrokerType::BingX, BrokerEnvironment::MainNet, brokerAccountCredentials);
+    const auto &spotBalanceManager = brokerAccount->spotBalanceManager();
+    spotBalanceManager->setUseGlobalLimit(true);
+    QHash<BalanceLimitType::BalanceLimitTypeEnum, double> globalLimit;
+    globalLimit.insert(BalanceLimitType::FractionOfTotalAssets, 0.1);
+    spotBalanceManager->setGlobalLimit(globalLimit);
 
     // QVector<double> prices = {81, 93, 98, 89, 88}; // Example data
     // int period = prices.size(); // Look-back period for the regression
