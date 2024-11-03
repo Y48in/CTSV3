@@ -30,7 +30,7 @@ public:
     explicit ChannelObserver(Timeframe::TimeframeEnum timeframe, QObject *parent = nullptr);
 
     quint32 requiredCandlePoints() const;
-    QMap<QDateTime, CandleData> candleData() const;
+    const QMap<QDateTime, CandleData> &candleData() const;
     void setCandleData(const QMap<QDateTime, CandleData> &newCandleData);
     // whenever this returns false, we should wait and first call setCandleData, then we can call this again normally
     bool addNewCandle(const QDateTime &candleOpenTime, const CandleData &candleData);

@@ -11,7 +11,7 @@ quint32 ChannelObserver::requiredCandlePoints() const
     return m_emaSmoothingPointCount-1 + m_emaWorkingPointCount;
 }
 
-QMap<QDateTime, CandleData> ChannelObserver::candleData() const
+const QMap<QDateTime, CandleData> &ChannelObserver::candleData() const
 {
     return m_candleData;
 }
@@ -409,10 +409,14 @@ double ChannelObserver::calculateStandardDeviation(const QList<double> &candlePr
         return -1;
     }
     // qDebug() << "stddev:";
+    // qDebug() << "lookbackRange" << lookbackRange;
+    // qDebug() << "outBegIdx" << outBegIdx;
+    // qDebug() << "outNBElement" << outNBElement;
     // for(const auto &value : resultArray)
     // {
     //     qDebug() << value;
     // }
+    // qDebug() << "result: " << resultArray[lookbackRange-1];
     return resultArray[lookbackRange-1];
 }
 

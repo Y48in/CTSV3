@@ -48,7 +48,7 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
     const auto &price = newTrade->price;
     const auto &smallerTimeframeObserver = m_observerPacks[Timeframe::Min5]->observer;
-    // const auto &biggerTimeframeObserver = m_observerPacks[Timeframe::Hour2]->observer;
+    const auto &biggerTimeframeObserver = m_observerPacks[Timeframe::Hour1]->observer;
     // qDebug() << "current price:" << price;
     // qDebug() << "is inside:" << biggerTimeframeObserver.isInsideChannel(price);
     // qDebug() << "is near top:" << biggerTimeframeObserver.isNearTop(price);
@@ -76,13 +76,36 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     // return;
 
     // bool ExceptionalTradingConditionMet = smallerTimeframeObserver.normalizedPriceSlope() >= m_normalizedChannelSlopeForceLongThreshold;
-    bool normalTradingConditionMet = smallerTimeframeObserver.priceSlope() > 0 && smallerTimeframeObserver.normalizedChannelHeight() >= m_minimumSmallChannelNormalizedHeight;
+    bool biggerTimeframeSlopeRising = biggerTimeframeObserver.normalizedPriceSlope() > m_bigChannelRisingNormalizedSlope;
+    bool biggerTimeframeSlopeFalling = biggerTimeframeObserver.normalizedPriceSlope() < 0;
+    bool biggerTimeframeInUpperRegions = biggerTimeframeObserver.isNearTop(price) || biggerTimeframeObserver.isOverChannel(price);
+    // qDebug() << "big normalizedPriceSlope:" << biggerTimeframeObserver.normalizedPriceSlope();
+    // qDebug() << "big isNearTop:" << biggerTimeframeObserver.isNearTop(price);
+    // qDebug() << "big isOverChannel:" << biggerTimeframeObserver.isOverChannel(price);
+    // bool biggerTimeframeOpenChannelSuggested = biggerTimeframeSlopeRising;
+
+    bool smallerTimeframeSlopeRising = smallerTimeframeObserver.normalizedPriceSlope() > m_smallChannelRisingNormalizedSlope;
+    bool smallerTimeframeSlopeFalling = smallerTimeframeObserver.normalizedPriceSlope() < 0;
+    bool smallerTimeframeChannelHeightOK = smallerTimeframeObserver.normalizedChannelHeight() >= m_minimumSmallChannelNormalizedHeight;
+    bool smallerTimeframeSlopeSkyrocketing = biggerTimeframeObserver.normalizedPriceSlope() > m_smallChannelSkyrocketingNormalizedSlope;
+    // qDebug() << "small normalizedPriceSlope:" << smallerTimeframeObserver.normalizedPriceSlope();
+    // qDebug() << "small normalizedChannelHeight:" << smallerTimeframeObserver.normalizedChannelHeight();
+    // bool smallerTimeframeOpenChannelSuggested = (smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK) || smallerTimeframeSlopeSkyrocketing;
     if(!activeProfitPlan)
     {
-        if(/*ExceptionalTradingConditionMet || */normalTradingConditionMet)
+        bool openChannelSuggested {false};
+        if(biggerTimeframeInUpperRegions)
+        {
+            // openChannelSuggested = smallerTimeframeSlopeSkyrocketing;
+        }
+        else
+        {
+            openChannelSuggested = biggerTimeframeSlopeRising && (smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK);
+        }
+        if(openChannelSuggested)
         {
             createNewProfitPlan(MarketStatus::Rising, smallerTimeframeObserver.normalizedPriceSlope(), false);
-            qDebug() << "Create channel";
+            qDebug() << "-----------------Create channel-----------------";
             qDebug() << "pair" << m_pair.toString();
             qDebug() << "normalizedPriceSlope:" << smallerTimeframeObserver.normalizedPriceSlope();
             qDebug() << "priceSlope:" << smallerTimeframeObserver.priceSlope();
@@ -92,20 +115,29 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             qDebug() << "normalizationFactor:" << smallerTimeframeObserver.normalizationFactor();
             qDebug() << "targetChannelLookbackRange:" << smallerTimeframeObserver.targetChannelLookbackRange();
             qDebug() << "upperLine.y2: " << smallerTimeframeObserver.upperLine().y2();
-            qDebug() << "upperLine.y1: " << smallerTimeframeObserver.upperLine().y1();
             qDebug() << "middleLine.y2: " << smallerTimeframeObserver.middleLine().y2();
-            qDebug() << "middleLine.y1: " << smallerTimeframeObserver.middleLine().y1();
             qDebug() << "lowerLine.y2: " << smallerTimeframeObserver.lowerLine().y2();
-            qDebug() << "lowerLine.y1: " << smallerTimeframeObserver.lowerLine().y1();
+            const auto &ema15DataInSmallerTimeframe = smallerTimeframeObserver.getEMAData(15);
+            const auto &lastTwoEMA15InSmallerTimeframe = ema15DataInSmallerTimeframe.sliced(ema15DataInSmallerTimeframe.size()-2);
+            double ema15PriceSlope = lastTwoEMA15InSmallerTimeframe[1] - lastTwoEMA15InSmallerTimeframe[0];
+            const auto &ema5DataInSmallerTimeframe = smallerTimeframeObserver.getEMAData(5);
+            const auto &lastTwoEMA5InSmallerTimeframe = ema5DataInSmallerTimeframe.sliced(ema5DataInSmallerTimeframe.size()-2);
+            double ema5PriceSlope = lastTwoEMA5InSmallerTimeframe[1] - lastTwoEMA5InSmallerTimeframe[0];
+            qDebug() << "ema15PriceSlope:" << ema15PriceSlope;
+            qDebug() << "ema5PriceSlope:" << ema5PriceSlope;
         }
     }
     if(activeProfitPlan)
     {
         // check if current plan's stop loss is triggered
         bool hardStopLossReached = (price - m_entryPrice)/m_entryPrice < -m_normalizedStopLossThreshold;
-        if(hardStopLossReached)
+        if(smallerTimeframeSlopeFalling || biggerTimeframeSlopeFalling || hardStopLossReached)
         {
-            qDebug() << "Hard stop reached";
+            qDebug() << "-----------------Stop Reached-----------------";
+            qDebug() << "pair" << m_pair.toString();
+            qDebug() << "smallerTimeframeSlopeFalling:" << smallerTimeframeSlopeFalling;
+            qDebug() << "hardStopLossReached:" << hardStopLossReached;
+            qDebug() << "biggerTimeframeSlopeFalling" << biggerTimeframeSlopeFalling;
             qDebug() << "m_entryPrice " << m_entryPrice;
             qDebug() << "price:" << price;
             activeProfitPlan->pullOut(1);
@@ -115,7 +147,6 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     if(activeProfitPlan)
     {
         bool isInvested = qFuzzyCompare(activeProfitPlan->currentTotalInvestmentRate(), 1);
-        bool isInBuyZone = smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price);
         bool isInSellZone = smallerTimeframeObserver.isNearTop(price) || smallerTimeframeObserver.isOverChannel(price);
         if(isInSellZone && !wasInSellZone)
             wasInSellZone = true;
@@ -127,9 +158,11 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         double ema5PriceSlope = lastTwoEMA5InSmallerTimeframe[1] - lastTwoEMA5InSmallerTimeframe[0];
         if(isInvested)
         {
-            bool isSellConditionMet = smallerTimeframeObserver.priceSlope() < 0 || (ema15PriceSlope < smallerTimeframeObserver.priceSlope()/2 && ema5PriceSlope < 0);
-            if((isInSellZone && isSellConditionMet) || (wasInSellZone && !isInSellZone))
+            bool isSellConditionMet = ema15PriceSlope < smallerTimeframeObserver.priceSlope()/2 && ema5PriceSlope < 0;
+            if(!smallerTimeframeSlopeSkyrocketing && ((isInSellZone && isSellConditionMet) || (wasInSellZone && !isInSellZone)))
             {
+                qDebug() << "-----------------Selling-----------------";
+                qDebug() << "pair" << m_pair.toString();
                 qDebug() << "priceSlope:" << smallerTimeframeObserver.priceSlope();
                 qDebug() << "normalizedChannelHeight:" << smallerTimeframeObserver.normalizedChannelHeight();
                 qDebug() << "wasInSellZone:" << wasInSellZone;
@@ -144,11 +177,16 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         }
         else
         {
-            if(isInBuyZone)
+            bool skyRocketRideSuggested = smallerTimeframeSlopeSkyrocketing && price > smallerTimeframeObserver.candleData().last().closePrice;
+            bool isInBuyZone = (smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price));
+            if(skyRocketRideSuggested || isInBuyZone)
             {
+                qDebug() << "-----------------Buying-----------------";
+                qDebug() << "pair" << m_pair.toString();
                 qDebug() << "smallerTimeframeObserver.priceSlope():" << smallerTimeframeObserver.priceSlope();
                 qDebug() << "smallerTimeframeObserver.normalizedChannelHeight():" << smallerTimeframeObserver.normalizedChannelHeight();
-                qDebug() << "normalTradingConditionMet:" << normalTradingConditionMet;
+                qDebug() << "skyRocketRideSuggested:" << skyRocketRideSuggested;
+                qDebug() << "isInBuyZone:" << isInBuyZone;
                 qDebug() << "ema15PriceSlope:" << ema15PriceSlope;
                 qDebug() << "ema5PriceSlope:" << ema5PriceSlope;
                 qDebug() << "price:" << price;
@@ -174,7 +212,7 @@ QSet<Timeframe::TimeframeEnum> ChannelStrategy::requiredCandleSubscriptionTimefr
 {
     QSet<Timeframe::TimeframeEnum> timeframes;
     timeframes.insert(Timeframe::Min5);
-    // timeframes.insert(Timeframe::Hour2);
+    timeframes.insert(Timeframe::Hour1);
     return timeframes;
 }
 
@@ -225,9 +263,5 @@ void ChannelStrategy::createNewProfitPlan(MarketStatus::MarketStatusEnum marketS
 void ChannelStrategy::reset()
 {
     wasInSellZone = false;
-}
-
-bool ChannelStrategy::checkBuy(double currentPrice)
-{
-    const auto &smallerTimeframeObserver = m_observerPacks[Timeframe::Min5]->observer;
+    m_entryPrice = 0;
 }

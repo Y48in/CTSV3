@@ -38,7 +38,6 @@
 //     delete[] outLinearReg;
 // }
 
-
 int main(int argc, char *argv[])
 {
     qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
@@ -61,6 +60,45 @@ int main(int argc, char *argv[])
         Logger::recordLog(Logger::LogDetails {"main initialize", Logger::Red, Logger::ProgrammerDebug, QStringLiteral("Failed to initialize TA-lib. return code: %1").arg(retCode)});
         return -1;
     }
+
+    // // Sample candlestick data that includes a bullish engulfing pattern
+    // std::vector<double> open = {10.0, 10.5, 10.3, 10.8, 10.6};
+    // std::vector<double> high = {10.6, 10.7, 10.5, 11.0, 11.2};
+    // std::vector<double> low = {9.8, 10.2, 10.1, 10.5, 10.3};
+    // std::vector<double> close = {10.4, 10.3, 10.9, 10.7, 11.1};  // 10.9 engulfs 10.3
+
+    // int startIdx = 0;
+    // int endIdx = open.size() - 1;
+    // int outBegIdx, outNBElement;
+    // std::vector<int> outInteger(endIdx - startIdx + 1);
+
+    // // Call the function
+    // retCode = TA_CDLENGULFING(
+    //     startIdx, endIdx,
+    //     open.data(), high.data(), low.data(), close.data(),
+    //     &outBegIdx, &outNBElement, outInteger.data()
+    //     );
+
+
+    // qDebug() << "asd";
+    // qDebug() << outNBElement;
+    // qDebug() << outBegIdx;
+    // for (int i = 0; i < outNBElement; i++) {
+    //     qDebug() << "at " << i << ": " << outInteger[i + outBegIdx];
+    // }
+    // // Check the return code for success
+    // if (retCode == TA_SUCCESS) {
+    //     for (int i = 0; i < outNBElement; i++) {
+    //         int pattern = outInteger[i + outBegIdx];
+    //         if (pattern == 100)
+    //             qDebug() << "Bullish Engulfing at index " << (i + outBegIdx);
+    //         else if (pattern == -100)
+    //             qDebug() << "Bearish Engulfing at index " << (i + outBegIdx);
+    //     }
+    // } else {
+    //     qDebug() << "Error: TA-Lib function returned code " << retCode;
+    // }
+    // return 0;
 
     // QNetworkAccessManager networkAccessManager;
     // QNetworkRequest request;
