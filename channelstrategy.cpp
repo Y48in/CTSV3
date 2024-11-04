@@ -90,7 +90,7 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     bool smallerTimeframeSlopeSkyrocketing = biggerTimeframeObserver.normalizedPriceSlope() > m_smallChannelSkyrocketingNormalizedSlope;
     // qDebug() << "small normalizedPriceSlope:" << smallerTimeframeObserver.normalizedPriceSlope();
     // qDebug() << "small normalizedChannelHeight:" << smallerTimeframeObserver.normalizedChannelHeight();
-    // bool smallerTimeframeOpenChannelSuggested = (smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK) || smallerTimeframeSlopeSkyrocketing;
+    bool smallerTimeframeOpenChannelSuggested = (smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK) || smallerTimeframeSlopeSkyrocketing;
     if(!activeProfitPlan)
     {
         bool openChannelSuggested {false};
@@ -100,7 +100,7 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         }
         else
         {
-            openChannelSuggested = biggerTimeframeSlopeRising && (smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK);
+            openChannelSuggested = biggerTimeframeSlopeRising && smallerTimeframeOpenChannelSuggested;
         }
         if(openChannelSuggested)
         {
@@ -177,7 +177,7 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         }
         else
         {
-            bool skyRocketRideSuggested = smallerTimeframeSlopeSkyrocketing && price > smallerTimeframeObserver.candleData().last().closePrice;
+            bool skyRocketRideSuggested = smallerTimeframeSlopeSkyrocketing && price > smallerTimeframeObserver.candleData().last().openPrice;
             bool isInBuyZone = (smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price));
             if(skyRocketRideSuggested || isInBuyZone)
             {
