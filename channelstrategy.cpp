@@ -87,7 +87,7 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     bool smallerTimeframeSlopeRising = smallerTimeframeObserver.normalizedPriceSlope() > m_smallChannelRisingNormalizedSlope;
     bool smallerTimeframeSlopeFalling = smallerTimeframeObserver.normalizedPriceSlope() < 0;
     bool smallerTimeframeChannelHeightOK = smallerTimeframeObserver.normalizedChannelHeight() >= m_minimumSmallChannelNormalizedHeight;
-    bool smallerTimeframeSlopeSkyrocketing = biggerTimeframeObserver.normalizedPriceSlope() > m_smallChannelSkyrocketingNormalizedSlope;
+    bool smallerTimeframeSlopeSkyrocketing = smallerTimeframeObserver.normalizedPriceSlope() > m_smallChannelSkyrocketingNormalizedSlope;
     // qDebug() << "small normalizedPriceSlope:" << smallerTimeframeObserver.normalizedPriceSlope();
     // qDebug() << "small normalizedChannelHeight:" << smallerTimeframeObserver.normalizedChannelHeight();
     bool smallerTimeframeOpenChannelSuggested = (smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK) || smallerTimeframeSlopeSkyrocketing;
@@ -107,6 +107,12 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             createNewProfitPlan(MarketStatus::Rising, smallerTimeframeObserver.normalizedPriceSlope(), false);
             qDebug() << "-----------------Create channel-----------------";
             qDebug() << "pair" << m_pair.toString();
+            qDebug() << "biggerTimeframeSlopeRising:" << biggerTimeframeSlopeRising;
+            qDebug() << "biggerTimeframeObserver.normalizedPriceSlope:" << biggerTimeframeObserver.normalizedPriceSlope();
+            qDebug() << "smallerTimeframeOpenChannelSuggested:" << smallerTimeframeOpenChannelSuggested;
+            qDebug() << "smallerTimeframeSlopeRising:" << smallerTimeframeSlopeRising;
+            qDebug() << "smallerTimeframeChannelHeightOK:" << smallerTimeframeChannelHeightOK;
+            qDebug() << "smallerTimeframeSlopeSkyrocketing:" << smallerTimeframeSlopeSkyrocketing;
             qDebug() << "normalizedPriceSlope:" << smallerTimeframeObserver.normalizedPriceSlope();
             qDebug() << "priceSlope:" << smallerTimeframeObserver.priceSlope();
             qDebug() << "channelHeight():" << smallerTimeframeObserver.channelHeight();
