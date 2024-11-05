@@ -183,15 +183,18 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         }
         else
         {
-            bool skyRocketRideSuggested = smallerTimeframeSlopeSkyrocketing && price > smallerTimeframeObserver.candleData().last().openPrice;
+            const auto &smallChannelCandleData = smallerTimeframeObserver.candleData();
+            auto previousCandleIterator = std::prev(smallChannelCandleData.cend(), 2);
+            bool goodCandleDetected = price > previousCandleIterator->openPrice;
             bool isInBuyZone = (smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price));
-            if(skyRocketRideSuggested || isInBuyZone)
+            if(goodCandleDetected && (smallerTimeframeSlopeSkyrocketing || isInBuyZone))
             {
                 qDebug() << "-----------------Buying-----------------";
                 qDebug() << "pair" << m_pair.toString();
                 qDebug() << "smallerTimeframeObserver.priceSlope():" << smallerTimeframeObserver.priceSlope();
+                qDebug() << "smallerTimeframeObserver.normalizedPriceSlope():" << smallerTimeframeObserver.normalizedPriceSlope();
                 qDebug() << "smallerTimeframeObserver.normalizedChannelHeight():" << smallerTimeframeObserver.normalizedChannelHeight();
-                qDebug() << "skyRocketRideSuggested:" << skyRocketRideSuggested;
+                qDebug() << "smallerTimeframeSlopeSkyrocketing:" << smallerTimeframeSlopeSkyrocketing;
                 qDebug() << "isInBuyZone:" << isInBuyZone;
                 qDebug() << "ema15PriceSlope:" << ema15PriceSlope;
                 qDebug() << "ema5PriceSlope:" << ema5PriceSlope;

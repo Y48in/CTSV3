@@ -16,7 +16,6 @@ void BingXOrderManager::setBroker(QSharedPointer<IBroker> broker)
 
 void BingXOrderManager::placeMarketBuyOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double quoteQuantity)
 {
-    return;
     // TODO: this is a hotfix. remove it and check in spotmarketmanager instead
     if(pair.quoteCurrency == CurrencyName::USDT && quoteQuantity < 1.00)
         return;
@@ -39,7 +38,6 @@ void BingXOrderManager::placeMarketBuyOrder(BrokerEnvironment::BrokerEnvironment
 
 void BingXOrderManager::placeMarketSellOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double baseQuantity)
 {
-    return;
     auto brokerSptr = m_broker.lock();
     if(!brokerSptr)
         return;
