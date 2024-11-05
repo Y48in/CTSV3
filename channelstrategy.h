@@ -41,7 +41,7 @@ private:
     QSharedPointer<ProfitPlan> activeProfitPlan;
     void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen);
     void reset();
-    double m_minimumSmallChannelNormalizedHeight {0.007};
+    double m_minimumSmallChannelNormalizedHeight {0.01};
     // unused for now
     double m_bigChannelRisingNormalizedSlope {0.0002};
     double m_smallChannelRisingNormalizedSlope {0.0002};

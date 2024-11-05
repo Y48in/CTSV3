@@ -186,7 +186,8 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             const auto &smallChannelCandleData = smallerTimeframeObserver.candleData();
             auto previousCandleIterator = std::prev(smallChannelCandleData.cend(), 2);
             bool goodCandleDetected = price > previousCandleIterator->openPrice;
-            bool isInBuyZone = (smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price));
+            // bool isInBuyZone = (smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price));
+            bool isInBuyZone = price < smallerTimeframeObserver.middleLine().y2();
             if(goodCandleDetected && (smallerTimeframeSlopeSkyrocketing || isInBuyZone))
             {
                 qDebug() << "-----------------Buying-----------------";
