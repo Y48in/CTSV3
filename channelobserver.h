@@ -97,7 +97,7 @@ private:
     quint32 m_emaWorkingPointCount {200};
     quint32 m_emaSmoothingPointCount {200};
     QList<double> calculateEMA(const QList<double> &candlePricePoints, quint32 emaSmoothingPointCount, quint32 emaWorkingPointCount);
-    double m_targetEMARegionFraction {0.3};
+    double m_targetEMARegionFraction {0.2};
     // return how many of the last data points we need
     qsizetype determineLookbackRange(const QList<double> &ema);
     qsizetype m_targetChannelLookbackRange {0};
