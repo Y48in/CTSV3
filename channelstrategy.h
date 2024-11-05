@@ -41,7 +41,7 @@ private:
     QSharedPointer<ProfitPlan> activeProfitPlan;
     void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen);
     void reset();
-    double m_minimumSmallChannelNormalizedHeight {0.01};
+    double m_minimumSmallChannelNormalizedHeight {0.007};
     // unused for now
     double m_bigChannelRisingNormalizedSlope {0.0002};
     double m_smallChannelRisingNormalizedSlope {0.0002};
@@ -49,7 +49,6 @@ private:
     double m_normalizedStopLossThreshold {0.005};
     double m_entryPrice {0};
     bool wasInSellZone {false};
-    bool wasOverMiddle {false};
 };
 
 #endif // CHANNELSTRATEGY_H

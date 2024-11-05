@@ -90,7 +90,7 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     bool smallerTimeframeSlopeSkyrocketing = smallerTimeframeObserver.normalizedPriceSlope() > m_smallChannelSkyrocketingNormalizedSlope;
     // qDebug() << "small normalizedPriceSlope:" << smallerTimeframeObserver.normalizedPriceSlope();
     // qDebug() << "small normalizedChannelHeight:" << smallerTimeframeObserver.normalizedChannelHeight();
-    bool smallerTimeframeOpenChannelSuggested = (smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK) || smallerTimeframeSlopeSkyrocketing;
+    bool smallerTimeframeOpenChannelSuggested = smallerTimeframeSlopeRising && smallerTimeframeChannelHeightOK;
     if(!activeProfitPlan)
     {
         bool openChannelSuggested {false};
@@ -156,9 +156,6 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         bool isInSellZone = smallerTimeframeObserver.isNearTop(price) || smallerTimeframeObserver.isOverChannel(price);
         if(isInSellZone && !wasInSellZone)
             wasInSellZone = true;
-        bool isOverMiddle = price > smallerTimeframeObserver.middleLine().y2();
-        if(isOverMiddle && !wasOverMiddle)
-            wasOverMiddle = true;
         const auto &ema15DataInSmallerTimeframe = smallerTimeframeObserver.getEMAData(15);
         const auto &lastTwoEMA15InSmallerTimeframe = ema15DataInSmallerTimeframe.sliced(ema15DataInSmallerTimeframe.size()-2);
         double ema15PriceSlope = lastTwoEMA15InSmallerTimeframe[1] - lastTwoEMA15InSmallerTimeframe[0];
@@ -167,8 +164,8 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         double ema5PriceSlope = lastTwoEMA5InSmallerTimeframe[1] - lastTwoEMA5InSmallerTimeframe[0];
         if(isInvested)
         {
-            bool isSellConditionMet = ema15PriceSlope < smallerTimeframeObserver.priceSlope() && ema5PriceSlope < 0;
-            if(!smallerTimeframeSlopeSkyrocketing && ((wasOverMiddle && isSellConditionMet) || (wasInSellZone && !isInSellZone)))
+            bool isSellConditionMet = ema15PriceSlope < smallerTimeframeObserver.priceSlope()/2 && ema5PriceSlope < 0;
+            if(isSellConditionMet || (wasInSellZone && !isInSellZone))
             {
                 qDebug() << "-----------------Selling-----------------";
                 qDebug() << "pair" << m_pair.toString();
@@ -187,11 +184,11 @@ void ChannelStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         else
         {
             const auto &smallChannelCandleData = smallerTimeframeObserver.candleData();
-            auto previousCandleIterator = std::prev(smallChannelCandleData.cend(), 2);
-            bool goodCandleDetected = price > previousCandleIterator->openPrice;
-            // bool isInBuyZone = (smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price));
-            bool isInBuyZone = price < smallerTimeframeObserver.middleLine().y2();
-            if(goodCandleDetected && (smallerTimeframeSlopeSkyrocketing || isInBuyZone))
+            // auto previousCandleIterator = std::prev(smallChannelCandleData.cend(), 2);
+            // bool goodCandleDetected = price > previousCandleIterator->openPrice;
+            bool goodCandleDetected = price > smallChannelCandleData.last().openPrice;
+            bool isInBuyZone = (smallerTimeframeObserver.isNearBottom(price) || smallerTimeframeObserver.isUnderChannel(price));
+            if(goodCandleDetected && isInBuyZone)
             {
                 qDebug() << "-----------------Buying-----------------";
                 qDebug() << "pair" << m_pair.toString();
@@ -277,5 +274,4 @@ void ChannelStrategy::reset()
 {
     wasInSellZone = false;
     m_entryPrice = 0;
-    wasOverMiddle = false;
 }

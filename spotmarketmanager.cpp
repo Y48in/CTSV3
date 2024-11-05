@@ -717,18 +717,19 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
             else
             {
                 bool allSubscribedStrategiesInitialized {true};
-                if(subscribedStrategiesPerBaseCurrency.contains(changedCurrency))
-                {
-                    const auto &subscribedStrategies = subscribedStrategiesPerBaseCurrency[changedCurrency];
-                    for(const auto &subscribedStrategy : std::as_const(subscribedStrategies))
-                    {
-                        if(!initializedBaseCurrencies.contains(subscribedStrategy) || !initializedBaseCurrencies[subscribedStrategy].contains(changedCurrency))
-                        {
-                            allSubscribedStrategiesInitialized = false;
-                            break;
-                        }
-                    }
-                }
+                // TODO: uncomment after placing database for loading entry price
+                // if(subscribedStrategiesPerBaseCurrency.contains(changedCurrency))
+                // {
+                //     const auto &subscribedStrategies = subscribedStrategiesPerBaseCurrency[changedCurrency];
+                //     for(const auto &subscribedStrategy : std::as_const(subscribedStrategies))
+                //     {
+                //         if(!initializedBaseCurrencies.contains(subscribedStrategy) || !initializedBaseCurrencies[subscribedStrategy].contains(changedCurrency))
+                //         {
+                //             allSubscribedStrategiesInitialized = false;
+                //             break;
+                //         }
+                //     }
+                // }
                 if(allSubscribedStrategiesInitialized)
                 {
                     handlePullOutSignal(changedCurrency, 1);
