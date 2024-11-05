@@ -49,6 +49,7 @@ private:
     double m_normalizedStopLossThreshold {0.005};
     double m_entryPrice {0};
     bool wasInSellZone {false};
+    bool wasOverMiddle {false};
 };
 
 #endif // CHANNELSTRATEGY_H
