@@ -54,10 +54,9 @@ int main(int argc, char *argv[])
         Qt::QueuedConnection);
     engine.loadFromModule("appCTS_qml", "Main");
 
-    Logger::initialize();
     auto retCode = TA_Initialize();
     if (retCode != TA_SUCCESS) {
-        Logger::recordLog(Logger::LogDetails {"main initialize", Logger::Red, Logger::ProgrammerDebug, QStringLiteral("Failed to initialize TA-lib. return code: %1").arg(retCode)});
+        Logger::instance()->recordLog(Logger::LogDetails {"main initialize", Logger::Red, Logger::ProgrammerDebug, QStringLiteral("Failed to initialize TA-lib. return code: %1").arg(retCode)});
         return -1;
     }
 
@@ -301,7 +300,7 @@ int main(int argc, char *argv[])
     const auto &spotBalanceManager = brokerAccount->spotBalanceManager();
     spotBalanceManager->setUseGlobalLimit(true);
     QHash<BalanceLimitType::BalanceLimitTypeEnum, double> globalLimit;
-    globalLimit.insert(BalanceLimitType::FractionOfTotalAssets, 0.1);
+    globalLimit.insert(BalanceLimitType::FractionOfTotalAssets, 0.25);
     spotBalanceManager->setGlobalLimit(globalLimit);
 
     // QVector<double> prices = {81, 93, 98, 89, 88}; // Example data

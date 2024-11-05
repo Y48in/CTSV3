@@ -78,9 +78,10 @@ signals:
     void missedDataSequence();
 
 private:
+    Logger *m_logger {Logger::instance()};
     inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const
     {
-        Logger::recordLog(Logger::LogDetails {QStringLiteral("ChannelObserver %1").arg(Timeframe::getStringRepresentation(m_timeframe)), severity, category, message});
+        m_logger->recordLog(Logger::LogDetails {QStringLiteral("ChannelObserver %1").arg(Timeframe::getStringRepresentation(m_timeframe)), severity, category, message});
     }
     Timeframe::TimeframeEnum m_timeframe;
     QSet<quint32> m_requiredEMAs;

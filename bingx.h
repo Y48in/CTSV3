@@ -76,10 +76,10 @@ private:
     Logger::LogSeverity logDepth {Logger::Gray};
     QSet<Logger::LogCategory> logCategories {Logger::Informational, Logger::Infrastructural, Logger::Operational, Logger::ProgrammerDebug};
     bool m_verbose {false};
-    QString m_logIdentifier;
+    Logger *m_logger {Logger::instance()};
     inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const
     {
-        Logger::recordLog(Logger::LogDetails(QStringLiteral("BingX%1").arg(m_logIdentifier.isEmpty() ? "" : QStringLiteral(" %1").arg(m_logIdentifier)), severity, category, message));
+        m_logger->recordLog(Logger::LogDetails("BingX", severity, category, message));
     }
     RequestManager requestManager {this};
     quint64 idInteger {0};

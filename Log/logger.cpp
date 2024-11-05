@@ -1,17 +1,9 @@
 #include "logger.h"
 
-QDir Logger::m_logDir {};
-QDir Logger::todayLogDir {};
-QFile Logger::logFile {};
-QTextStream Logger::logStream {};
-bool Logger::m_alwaysPrintToConsole {};
-bool Logger::m_announceGrayMessages {};
-bool Logger::m_recordGrayMessages {};
-
-Logger::Logger(QObject *parent)
-    : QObject{parent}
+Logger::Logger()
 {
     qRegisterMetaType<Logger::LogDetails>("Logger::LogDetails");
+    initialize();
 }
 
 bool Logger::announceGrayMessages()
@@ -48,9 +40,6 @@ bool Logger::initialize()
 {
     m_logDir.setPath("Log");
     logStream.setDevice(&logFile);
-    m_alwaysPrintToConsole = true;
-    m_announceGrayMessages = false;
-    m_recordGrayMessages = false;
     if(!m_logDir.mkpath("."))
     {
         recordLog(LogDetails("Logger", LogSeverity::Yellow, LogCategory::Infrastructural, QStringLiteral("Cannot create directory path %1").arg(m_logDir.path())));
@@ -74,9 +63,15 @@ bool Logger::initialize()
 
 void Logger::recordLog(LogDetails details)
 {
+    // for multi-thread
+    // static QMutex mutex;
+    // QMutexLocker locker(&mutex);
     static QMetaEnum severityMetaEnum = QMetaEnum::fromType<LogSeverity>();
     static QMetaEnum categoryMetaEnum = QMetaEnum::fromType<LogCategory>();
     QString finalMessage = QStringLiteral("%1 [%2] %3 %4: %5").arg(QDateTime::currentDateTime().toString("hh:mm:ss.zzz"), details.source, severityMetaEnum.valueToKey(details.severity), categoryMetaEnum.valueToKey(details.category), details.message);
+
+    if(details.severity == LogSeverity::Red || details.severity == LogSeverity::Yellow)
+        m_lastErrorString = finalMessage;
 
     bool recorded = false;
     if(logFile.isOpen())
@@ -91,7 +86,7 @@ void Logger::recordLog(LogDetails details)
             recorded = true;
         }
     }
-    if(m_alwaysPrintToConsole || !recorded)
+    if(m_announceToConsole || !recorded)
     {
         if(details.severity == LogSeverity::Gray && !m_announceGrayMessages)
             return;

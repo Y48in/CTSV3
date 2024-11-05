@@ -44,9 +44,10 @@ private slots:
     void onPriceAdded(const TradingPair &pair);
 
 private:
+    Logger *m_logger {Logger::instance()};
     inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const
     {
-        Logger::recordLog(Logger::LogDetails {"spotMarketManager", severity, category, message});
+        m_logger->recordLog(Logger::LogDetails {"spotMarketManager", severity, category, message});
     }
     QSharedPointer<PriceTracker> m_priceTracker;
     SpotBalanceManager &m_balanceManager;
