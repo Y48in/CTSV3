@@ -1,5 +1,7 @@
-#include <QGuiApplication>
-#include <QQmlApplicationEngine>
+// #include <QGuiApplication>
+// #include <QQmlApplicationEngine>
+#include <QCoreApplication>
+
 // #include <QNetworkProxyFactory>
 
 #include "logger.h"
@@ -40,19 +42,20 @@
 
 int main(int argc, char *argv[])
 {
-    qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
+    // qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
     // QNetworkProxyFactory::setUseSystemConfiguration(true);
 
-    QGuiApplication app(argc, argv);
+    QCoreApplication a(argc, argv);
+    // QGuiApplication app(argc, argv);
 
-    QQmlApplicationEngine engine;
-    QObject::connect(
-        &engine,
-        &QQmlApplicationEngine::objectCreationFailed,
-        &app,
-        []() { QCoreApplication::exit(-1); },
-        Qt::QueuedConnection);
-    engine.loadFromModule("appCTS_qml", "Main");
+    // QQmlApplicationEngine engine;
+    // QObject::connect(
+    //     &engine,
+    //     &QQmlApplicationEngine::objectCreationFailed,
+    //     &app,
+    //     []() { QCoreApplication::exit(-1); },
+    //     Qt::QueuedConnection);
+    // engine.loadFromModule("appCTS_qml", "Main");
 
     auto retCode = TA_Initialize();
     if (retCode != TA_SUCCESS) {
@@ -308,7 +311,8 @@ int main(int argc, char *argv[])
     // calculateLinearRegression(prices, period);
     // return 0;
 
-    auto result = app.exec();
+    // auto result = app.exec();
+    auto result = a.exec();
     TA_Shutdown();
     return result;
 }
