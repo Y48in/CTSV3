@@ -1,5 +1,5 @@
 # Use a base image with build essentials and CMake
-FROM ubuntu:latest
+FROM ubuntu:oracular
 
 # Install necessary dependencies
 RUN apt update && apt install -y \
