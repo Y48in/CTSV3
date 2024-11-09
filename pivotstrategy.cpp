@@ -6,7 +6,9 @@ PivotStrategy::PivotStrategy(QObject *parent)
     auto initializeForTimeframe = [=, this](Timeframe::TimeframeEnum timeframe) {
         m_observerPacks[timeframe].reset(new ObserverPack {timeframe});
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
+            qDebug() << "aa 1";
             m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
+            qDebug() << "aa 2";
         });
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
     };

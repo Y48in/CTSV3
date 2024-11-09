@@ -291,20 +291,17 @@ void PivotObserver::processLastCandleData()
     }
 
     auto nextLowerResistanceIterator = resistanceLevels.upperBound(newCandleClosePrice);
-    if(nextLowerResistanceIterator != resistanceLevels.begin())
-    {
-        do {
-            --nextLowerResistanceIterator;
-            ++(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide);
-            if(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide >= 3)
-            {
-                transferLevel(resistanceLevels, lastCandleTimeToResistantLevelHash, nextLowerResistanceIterator, supportLevels, lastCandleTimeToSupportLevelHash);
-                emit resistanceBroke();
-                nextLowerResistanceIterator = resistanceLevels.upperBound(newCandleClosePrice);
-                continue;
-            }
-        } while (nextLowerResistanceIterator != resistanceLevels.begin());
-    }
+    while (nextLowerResistanceIterator != resistanceLevels.begin()) {
+        --nextLowerResistanceIterator;
+        ++(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide);
+        if(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide >= 3)
+        {
+            transferLevel(resistanceLevels, lastCandleTimeToResistantLevelHash, nextLowerResistanceIterator, supportLevels, lastCandleTimeToSupportLevelHash);
+            emit resistanceBroke();
+            nextLowerResistanceIterator = resistanceLevels.upperBound(newCandleClosePrice);
+            continue;
+        }
+    };
 }
 
 void PivotObserver::removeFirstEntry()
