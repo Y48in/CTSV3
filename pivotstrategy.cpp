@@ -85,6 +85,12 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     {
         if(price < m_entryPrice && std::abs(price - m_entryPrice)/m_entryPrice > m_stopLossThresholdFromBuyPoint)
         {
+            qDebug() << QStringLiteral("----------Selling %1 1----------").arg(m_pair.toString());
+            qDebug() << "price :" << price;
+            qDebug() << "m_entryPrice :" << m_entryPrice;
+            qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+            qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+            qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
             activeProfitPlan->pullOut(1);
             m_hasBoughtAsset = false;
             m_thisPlanHigh = 0;
@@ -97,6 +103,12 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
                 {
                     if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint)
                     {
+                        qDebug() << QStringLiteral("----------Selling %1 2----------").arg(m_pair.toString());
+                        qDebug() << "price :" << price;
+                        qDebug() << "m_entryPrice :" << m_entryPrice;
+                        qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+                        qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+                        qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
                         activeProfitPlan->pullOut(1);
                         m_hasBoughtAsset = false;
                         m_thisPlanHigh = 0;
@@ -108,6 +120,14 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
                     {
                         if(price < m_allTimeHigh && std::abs(price - m_allTimeHigh)/m_allTimeHigh < m_closeToLevelThreshold)
                         {
+                            qDebug() << QStringLiteral("----------Selling %1 3----------").arg(m_pair.toString());
+                            qDebug() << "price :" << price;
+                            qDebug() << "m_entryPrice :" << m_entryPrice;
+                            qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+                            qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+                            qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+                            qDebug() << "lowerSupportMiddleValue :" << bigTimeframeObserver.lowerSupportMiddleValue();
+                            qDebug() << "m_minLevelDistanceToATH :" << m_minLevelDistanceToATH;
                             activeProfitPlan->pullOut(1);
                             m_hasBoughtAsset = false;
                             m_thisPlanHigh = 0;
@@ -120,6 +140,14 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
                 const auto &upperResistanceMiddleValue = bigTimeframeObserver.upperResistanceMiddleValue();
                 if(price > upperResistanceMiddleValue || std::abs(price - upperResistanceMiddleValue)/upperResistanceMiddleValue < m_closeToLevelThreshold)
                 {
+                    qDebug() << QStringLiteral("----------Selling %1 4----------").arg(m_pair.toString());
+                    qDebug() << "price :" << price;
+                    qDebug() << "m_entryPrice :" << m_entryPrice;
+                    qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+                    qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+                    qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+                    qDebug() << "upperResistanceMiddleValue :" << upperResistanceMiddleValue;
+                    qDebug() << "m_closeToLevelThreshold :" << m_closeToLevelThreshold;
                     activeProfitPlan->pullOut(1);
                     m_hasBoughtAsset = false;
                     m_thisPlanHigh = 0;
@@ -165,6 +193,16 @@ void PivotStrategy::processEntry()
         double lastCandleBodyToTotalRatio = (lastCandle.closePrice - lastCandle.openPrice)/lastCandleHeight;
         if(lastCandleHeight < 0.7*maxCandleHeightInPrevious || lastCandleBodyToTotalRatio < 0.5)
             return;
+        qDebug() << QStringLiteral("----------Buying %1 1----------").arg(m_pair.toString());
+        qDebug() << "lowerSupportMiddlePricePoint :" << lowerSupportMiddlePricePoint;
+        qDebug() << "lastCandle.openPrice :" << lastCandle.openPrice;
+        qDebug() << "lastCandle.closePrice :" << lastCandle.closePrice;
+        qDebug() << "lastCandle.highestPrice :" << lastCandle.highestPrice;
+        qDebug() << "lastCandle.lowestPrice :" << lastCandle.lowestPrice;
+        qDebug() << "m_closeToLevelThreshold :" << m_closeToLevelThreshold;
+        qDebug() << "maxCandleHeightInPrevious :" << maxCandleHeightInPrevious;
+        qDebug() << "lastCandleHeight :" << lastCandleHeight;
+        qDebug() << "lastCandleBodyToTotalRatio :" << lastCandleBodyToTotalRatio;
         activeProfitPlan->invest(1);
         m_hasBoughtAsset = true;
         if(qFuzzyCompare(m_lastPrice, 0))
