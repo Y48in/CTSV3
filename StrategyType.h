@@ -9,7 +9,8 @@ class StrategyType : public QObject
 public:
     enum StrategyTypeEnum {
         Wave,
-        Channel
+        Channel,
+        Pivot
     };
     Q_ENUM(StrategyTypeEnum)
 };

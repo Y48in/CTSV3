@@ -1,0 +1,186 @@
+#include "pivotstrategy.h"
+
+PivotStrategy::PivotStrategy(QObject *parent)
+: StrategyModuleBase {parent}
+{
+    auto initializeForTimeframe = [=, this](Timeframe::TimeframeEnum timeframe) {
+        m_observerPacks[timeframe].reset(new ObserverPack {timeframe});
+        QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
+            m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
+        });
+        QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
+    };
+    QTimer::singleShot(0, this, [=, this]() {
+        // auto timeframes = requiredCandleSubscriptionTimeframes();
+        // for(const auto &timeframe : std::as_const(timeframes))
+        // {
+        //     initializeForTimeframe(timeframe);
+        // }
+        initializeForTimeframe(Timeframe::Hour2);
+        if(!activeProfitPlan)
+            createNewProfitPlan(MarketStatus::Rising, 1, false);
+        if(!isInitialized())
+            QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
+    });
+
+    QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
+        m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, Timeframe::Min5}, start, end, 1000);
+    });
+    QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::candleClosed, this, &PivotStrategy::processEntry);
+}
+
+void PivotStrategy::candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data)
+{
+    Timeframe::TimeframeEnum timeframe = candleID.timeframe;
+    if(timeframe == Timeframe::Hour2)
+    {
+        if(!m_observerPacks.contains(timeframe))
+            return;
+        auto &channelObserver = m_observerPacks[timeframe]->observer;
+        channelObserver.setCandleData(data);
+    }
+    else if(timeframe == Timeframe::Min5)
+    {
+        smallTimeframeCandleHolder.setCandleData(data);
+    }
+}
+
+QSet<Timeframe::TimeframeEnum> PivotStrategy::requiredCandleSubscriptionTimeframes()
+{
+    QSet<Timeframe::TimeframeEnum> timeframes;
+    timeframes.insert(Timeframe::Min5);
+    timeframes.insert(Timeframe::Hour2);
+    return timeframes;
+}
+
+void PivotStrategy::onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPointer<CandleData> newCandleDataReport)
+{
+    if(timeframe == Timeframe::Hour2)
+    {
+        auto &observerPackObj = m_observerPacks[timeframe];
+        auto &channelObserver = observerPackObj->observer;
+        channelObserver.addNewCandle(newCandleDataReport->candleOpenTime, *newCandleDataReport);
+    }
+    else if(timeframe == Timeframe::Min5)
+    {
+        smallTimeframeCandleHolder.addNewCandle(newCandleDataReport->candleOpenTime, *newCandleDataReport);
+    }
+}
+
+void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
+{
+    const auto &price = newTrade->price;
+    m_lastPrice = price;
+    const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour2]->observer;
+    if(!bigTimeframeObserver.isInitialized())
+        return;
+    if(!bigTimeframeObserver.hasUpperResistance())
+    {
+        if(price > m_allTimeHigh)
+            m_allTimeHigh = price;
+    }
+    if(price > m_thisPlanHigh)
+        m_thisPlanHigh = price;
+    if(m_hasBoughtAsset)
+    {
+        if(price < m_entryPrice && std::abs(price - m_entryPrice)/m_entryPrice > m_stopLossThresholdFromBuyPoint)
+        {
+            activeProfitPlan->pullOut(1);
+            m_hasBoughtAsset = false;
+            m_thisPlanHigh = 0;
+        }
+        else
+        {
+            if(!bigTimeframeObserver.hasUpperResistance())
+            {
+                if(qFuzzyCompare(m_thisPlanHigh, m_allTimeHigh) || m_thisPlanHigh > m_allTimeHigh)
+                {
+                    if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint)
+                    {
+                        activeProfitPlan->pullOut(1);
+                        m_hasBoughtAsset = false;
+                        m_thisPlanHigh = 0;
+                    }
+                }
+                else
+                {
+                    if(bigTimeframeObserver.hasLowerSupport() && std::abs(m_allTimeHigh-bigTimeframeObserver.lowerSupportMiddleValue())/bigTimeframeObserver.lowerSupportMiddleValue() > m_minLevelDistanceToATH)
+                    {
+                        if(price < m_allTimeHigh && std::abs(price - m_allTimeHigh)/m_allTimeHigh < m_closeToLevelThreshold)
+                        {
+                            activeProfitPlan->pullOut(1);
+                            m_hasBoughtAsset = false;
+                            m_thisPlanHigh = 0;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                const auto &upperResistanceMiddleValue = bigTimeframeObserver.upperResistanceMiddleValue();
+                if(price > upperResistanceMiddleValue || std::abs(price - upperResistanceMiddleValue)/upperResistanceMiddleValue < m_closeToLevelThreshold)
+                {
+                    activeProfitPlan->pullOut(1);
+                    m_hasBoughtAsset = false;
+                    m_thisPlanHigh = 0;
+                }
+            }
+        }
+    }
+}
+
+void PivotStrategy::processEntry()
+{
+    const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour2]->observer;
+    if(!bigTimeframeObserver.isInitialized())
+        return;
+    if(!smallTimeframeCandleHolder.isInitialized())
+        return;
+    if(!m_hasBoughtAsset)
+    {
+        if(!bigTimeframeObserver.hasLowerSupport())
+            return;
+        const auto &lowerSupportMiddlePricePoint = bigTimeframeObserver.lowerSupportMiddleValue();
+        const auto &lastSmallTimeframeCandles = smallTimeframeCandleHolder.candleData();
+        const auto &lastCandle = lastSmallTimeframeCandles.last();
+        // must be a green candle
+        if(lastCandle.closePrice < lastCandle.openPrice)
+            return;
+        // must be in the right place
+        bool lastCandleIsNearSupportLevel = (lastCandle.openPrice < (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.openPrice > (1-m_closeToLevelThreshold)*lowerSupportMiddlePricePoint)
+                                            || (lastCandle.closePrice < (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.closePrice > (1-m_closeToLevelThreshold)*lowerSupportMiddlePricePoint)
+                                            || (lastCandle.openPrice < (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.closePrice > (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint);
+        if(!lastCandleIsNearSupportLevel)
+            return;
+        // must be good
+        double maxCandleHeightInPrevious = 0;
+        for(auto i = lastSmallTimeframeCandles.cbegin(), end = std::prev(lastSmallTimeframeCandles.cend(), 1); i != end; ++i)
+        {
+            const auto &candleOpenTime = i.key();
+            const auto &candleData = i.value();
+            maxCandleHeightInPrevious = std::max(maxCandleHeightInPrevious, candleData.highestPrice - candleData.lowestPrice);
+        }
+        double lastCandleHeight = lastCandle.highestPrice - lastCandle.lowestPrice;
+        double lastCandleBodyToTotalRatio = (lastCandle.closePrice - lastCandle.openPrice)/lastCandleHeight;
+        if(lastCandleHeight < 0.7*maxCandleHeightInPrevious || lastCandleBodyToTotalRatio < 0.5)
+            return;
+        activeProfitPlan->invest(1);
+        m_hasBoughtAsset = true;
+        if(qFuzzyCompare(m_lastPrice, 0))
+            m_entryPrice = lastCandle.closePrice;
+        else
+            m_entryPrice = m_lastPrice;
+    }
+}
+
+void PivotStrategy::createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen)
+{
+    activeProfitPlan.reset(new ProfitPlan);
+    activeProfitPlan->setMarketStatus(marketStatus);
+    activeProfitPlan->setProfitabilityIndex(profitabilityIndex);
+    activeProfitPlan->setInvestOpportunityOpen(investOpportunityOpen);
+    QObject::connect(activeProfitPlan.get(), &ProfitPlan::planFinished, this, [=, this]() {
+        activeProfitPlan.clear();
+    });
+    emit newProfitPlan(activeProfitPlan);
+}

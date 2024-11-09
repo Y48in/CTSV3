@@ -79,6 +79,7 @@ void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::Brok
             auto digestObjectRawPtr = dynamic_cast<ICandleHistoryDigest *>(recipientContext);
             if(!digestObjectRawPtr)
                 return;
+            // qDebug().noquote() << response.toJson();
             QJsonObject responseObject = response.object();
             QJsonArray dataArray = responseObject.value("data").toArray();
             QMap<QDateTime, CandleData> result;

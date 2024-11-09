@@ -72,7 +72,7 @@ bool ChannelObserver::addNewCandle(const QDateTime &candleOpenTime, const Candle
         // if interval is between 1 and 2 candles away, it means the previous candle has been closed. so we append this as the new open candle for the next timeframe
         else if(thisIntervalMS < 2*Timeframe::getCandleIntervalMS(m_timeframe))
         {
-            m_candleData.insert(lastDateTime.addMSecs(Timeframe::getCandleIntervalMS(m_timeframe)), candleData);
+            m_candleData.insert(candleOpenTime, candleData);
             m_candleData.erase(m_candleData.cbegin());
             // append price point
             m_candlePricePoints.push_back(getPricePoint(m_candleData.last()));

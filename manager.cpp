@@ -2,6 +2,7 @@
 #include <QMetaEnum>
 #include "wavestrategy.h"
 #include "channelstrategy.h"
+#include "pivotstrategy.h"
 
 Manager::Manager(QObject *parent)
     : QObject{parent}
@@ -114,6 +115,14 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         QSharedPointer<ChannelStrategy> channelStrategySptr {channelStrategyRawPtr, genericDeleter};
         strategySptr = channelStrategySptr;
         genericInstantiator(channelStrategyRawPtr);
+    }
+    break;
+    case StrategyType::Pivot:
+    {
+        PivotStrategy *pivotStrategyRawPtr = new PivotStrategy;
+        QSharedPointer<PivotStrategy> pivotStrategySptr {pivotStrategyRawPtr, genericDeleter};
+        strategySptr = pivotStrategySptr;
+        genericInstantiator(pivotStrategyRawPtr);
     }
     break;
     default:

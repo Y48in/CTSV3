@@ -11,17 +11,7 @@
 #include "logger.h"
 #include "Timeframe.h"
 #include "CandleData.h"
-
-class CandlePricePointCalculationMethod : public QObject
-{
-    Q_OBJECT
-public:
-    enum CandlePricePointCalculationMethodEnum {
-        Open,
-        HLC3
-    };
-    Q_ENUM(CandlePricePointCalculationMethodEnum)
-};
+#include "CandlePricePointCalculationMethod.h"
 
 class ChannelObserver : public QObject
 {

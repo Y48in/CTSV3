@@ -7,7 +7,6 @@
 #include <QMap>
 #include <QDateTime>
 #include <QHash>
-#include <QSharedPointer>
 
 #include "strategymodulebase.h"
 #include "ITradeModule.h"

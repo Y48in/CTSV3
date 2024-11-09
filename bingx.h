@@ -173,10 +173,12 @@ private:
     inline bool checkAndConsumeGroupLimit(quint32 group, quint32 weight = 1);
     QHash<quint32, QSharedPointer<RateLimit> > groupRateLimits = []() {
         QHash<quint32, QSharedPointer<RateLimit> > result;
-        result[1].reset(new RateLimit {10000, 99});
-        // result[1].reset(new RateLimit {1000, 1});
-        result[2].reset(new RateLimit {10000, 999});
-        result[3].reset(new RateLimit {10000, 999});
+        // result[1].reset(new RateLimit {10000, 99});
+        result[1].reset(new RateLimit {1000, 5});
+        // result[2].reset(new RateLimit {10000, 999});
+        result[2].reset(new RateLimit {1000, 50});
+        // result[3].reset(new RateLimit {10000, 999});
+        result[3].reset(new RateLimit {1000, 50});
         return result;
     }();
     QHash<TradingPair, PairInfo> pairInfos;
