@@ -5,8 +5,7 @@
 #include <QMap>
 #include <QDateTime>
 #include <QTimer>
-
-#include <set>
+#include <QSet>
 
 #include "Timeframe.h"
 #include "logger.h"
@@ -33,6 +32,8 @@ public:
     double upperResistanceMiddleValue() const;
     bool hasLowerSupport() const;
     double lowerSupportMiddleValue() const;
+
+    double allTimeHighInProbedCandles() const;
 
 signals:
     void initialized();
@@ -63,11 +64,12 @@ private:
     CandleData lastOpenCandleData;
     QDateTime lastOpenCandleTime;
     quint32 m_totalWorkingCandleCount {4000};
+    bool m_isFirstSuccessfulFetch {true};
     quint32 m_batchFetchCandleCount {1000};
     quint32 m_slidingWindowSize {50};
     struct ResistanceSupportLevelDetails {
         // for extra information only. not used in decision making
-        std::set<QDateTime> correspondingCandleTimes;
+        QSet<QDateTime> correspondingCandleTimes;
         QDateTime lastCandleTime;
         quint8 numberOfClosedCandlesOnOppositeSide {0};
     };
@@ -79,6 +81,7 @@ private:
     QHash<QDateTime, ReliableDouble> lastCandleTimeToSupportLevelHash;
     inline void removeFirstEntry();
     double m_identicalLevelsComparisonThreshold {0.01};
+    double m_allTimeHighInProbedCandles {0};
 };
 
 #endif // PIVOTOBSERVER_H

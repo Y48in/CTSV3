@@ -14,6 +14,19 @@ PivotObserver::PivotObserver(Timeframe::TimeframeEnum timeframe, QObject *parent
 
 void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
 {
+    if(data.isEmpty())
+    {
+        m_totalWorkingCandleCount -= m_batchFetchCandleCount;
+        requestMissingCandleData();
+        setIsInitialized(false);
+        return;
+    }
+    if(m_isFirstSuccessfulFetch)
+    {
+        if(data.size() < m_batchFetchCandleCount)
+            m_totalWorkingCandleCount -= m_batchFetchCandleCount-data.size();
+        m_isFirstSuccessfulFetch = false;
+    }
     for(auto i = data.cbegin(), end = data.cend(); i != end; ++i)
     {
         const auto &candleOpenTime = i.key();
@@ -25,6 +38,8 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
         dataToPush.candleData = candleData;
         m_observerData.insert(candleOpenTime, dataToPush);
         processLastCandleData();
+        if(candleData.highestPrice > m_allTimeHighInProbedCandles)
+            m_allTimeHighInProbedCandles = candleData.highestPrice;
     }
     while(m_observerData.size() > m_totalWorkingCandleCount)
     {
@@ -218,24 +233,27 @@ void PivotObserver::processLastCandleData()
         // check if this level price is close enough to the nearest levels
         auto updateEntry = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails>::iterator it) {
             // update old level with new one
-            auto &previousLastCandleTime = it->lastCandleTime;
+            const auto &previousLastCandleTime = it->lastCandleTime;
             timeToLevelsHash.remove(previousLastCandleTime);
             auto &newLevelHashEntryRef = levelsHash[levelLastPrice];
-            newLevelHashEntryRef = *it;
-            levelsHash.remove(it.key());
+            newLevelHashEntryRef.correspondingCandleTimes.unite(it->correspondingCandleTimes);
             newLevelHashEntryRef.lastCandleTime = levelLastTriggerTime;
             newLevelHashEntryRef.correspondingCandleTimes.insert(levelLastTriggerTime);
+            levelsHash.remove(it.key());
             timeToLevelsHash.insert(levelLastTriggerTime, levelLastPrice);
         };
         auto upperElementIterator = levelsHash.upperBound(levelLastPrice);
+        bool inserted {false};
         if(upperElementIterator != levelsHash.end())
         {
             if(std::abs(levelLastPrice - upperElementIterator.key())/upperElementIterator.key() < m_identicalLevelsComparisonThreshold)
             {
                 updateEntry(upperElementIterator);
-                return;
+                inserted = true;
             }
         }
+        upperElementIterator = levelsHash.upperBound(levelLastPrice);
+        // this means there is no previous element. insert normally and return
         if(upperElementIterator == levelsHash.begin())
         {
             insertNormally();
@@ -245,9 +263,10 @@ void PivotObserver::processLastCandleData()
         if(std::abs(levelLastPrice - previousElementIterator.key())/previousElementIterator.key() < m_identicalLevelsComparisonThreshold)
         {
             updateEntry(previousElementIterator);
-            return;
+            inserted = true;
         }
-        insertNormally();
+        if(!inserted)
+            insertNormally();
     };
     if(m_observerData.size() >= 2*m_slidingWindowSize - 1)
     {
@@ -272,7 +291,7 @@ void PivotObserver::processLastCandleData()
         const auto &targetCandleTime = fromIt->lastCandleTime;
         const auto &targetLevelPricePoint = fromIt.key();
         insertLevel(toLevelHash, toTimeToLevelHash, targetCandleTime, targetLevelPricePoint);
-        toLevelHash[targetLevelPricePoint].correspondingCandleTimes.merge(fromIt->correspondingCandleTimes);
+        toLevelHash[targetLevelPricePoint].correspondingCandleTimes.unite(fromIt->correspondingCandleTimes);
         fromTimeToLevelHash.remove(targetCandleTime);
         fromLevelHash.remove(targetLevelPricePoint);
     };
@@ -318,6 +337,11 @@ void PivotObserver::removeFirstEntry()
     removeLevel(supportLevels, lastCandleTimeToSupportLevelHash);
     removeLevel(resistanceLevels, lastCandleTimeToResistantLevelHash);
     m_observerData.erase(m_observerData.cbegin());
+}
+
+double PivotObserver::allTimeHighInProbedCandles() const
+{
+    return m_allTimeHighInProbedCandles;
 }
 
 quint32 PivotObserver::totalWorkingCandleCount() const

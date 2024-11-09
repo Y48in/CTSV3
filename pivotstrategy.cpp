@@ -6,11 +6,12 @@ PivotStrategy::PivotStrategy(QObject *parent)
     auto initializeForTimeframe = [=, this](Timeframe::TimeframeEnum timeframe) {
         m_observerPacks[timeframe].reset(new ObserverPack {timeframe});
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
-            qDebug() << "aa 1";
             m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
-            qDebug() << "aa 2";
         });
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
+        // QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::initialized, this, [&]() {
+        //     m_allTimeHigh = std::max(m_allTimeHigh, m_observerPacks[timeframe]->observer.allTimeHighInProbedCandles());
+        // });
     };
     QTimer::singleShot(0, this, [=, this]() {
         // auto timeframes = requiredCandleSubscriptionTimeframes();
@@ -73,14 +74,11 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
 {
     const auto &price = newTrade->price;
     m_lastPrice = price;
+    if(price > m_allTimeHigh)
+        m_allTimeHigh = price;
     const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour2]->observer;
     if(!bigTimeframeObserver.isInitialized())
         return;
-    if(!bigTimeframeObserver.hasUpperResistance())
-    {
-        if(price > m_allTimeHigh)
-            m_allTimeHigh = price;
-    }
     if(price > m_thisPlanHigh)
         m_thisPlanHigh = price;
     if(m_hasBoughtAsset)
@@ -151,7 +149,8 @@ void PivotStrategy::processEntry()
         // must be in the right place
         bool lastCandleIsNearSupportLevel = (lastCandle.openPrice < (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.openPrice > (1-m_closeToLevelThreshold)*lowerSupportMiddlePricePoint)
                                             || (lastCandle.closePrice < (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.closePrice > (1-m_closeToLevelThreshold)*lowerSupportMiddlePricePoint)
-                                            || (lastCandle.openPrice < (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.closePrice > (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint);
+                                            // || (lastCandle.openPrice < (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.closePrice > (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint)
+                                            || (lastCandle.openPrice < (1-m_closeToLevelThreshold)*lowerSupportMiddlePricePoint && lastCandle.closePrice > (1+m_closeToLevelThreshold)*lowerSupportMiddlePricePoint);
         if(!lastCandleIsNearSupportLevel)
             return;
         // must be good
