@@ -38,8 +38,8 @@ private:
     double m_thisPlanHigh {0};
     bool m_hasBoughtAsset {false};
     double m_entryPrice;
-    double m_stopLossThresholdFromBuyPoint {0.005};
-    double m_HardStopLossThresholdFromBuyPoint {0.01};
+    double m_stopLossThresholdFromBuyPoint {0.075};
+    double m_HardStopLossThresholdFromBuyPoint {0.012};
     double m_closeToLevelThreshold {0.0025};
     double m_minLevelDistanceToATH {0.01};
     CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};

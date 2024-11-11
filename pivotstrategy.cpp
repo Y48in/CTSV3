@@ -111,24 +111,24 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             m_thisPlanHigh = 0;
             return;
         }
-        // soft moving stop loss
-        const auto &lastSmallTimeframeCandles = smallTimeframeCandleHolder.candleData();
-        auto lastCandle = lastSmallTimeframeCandles.last();
-        if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint && lastCandle.closePrice < lastCandle.openPrice)
-        {
-            qDebug() << QStringLiteral("----------Selling %1 StopMovingSoft----------").arg(m_pair.toString());
-            qDebug() << "price :" << price;
-            qDebug() << "m_entryPrice :" << m_entryPrice;
-            qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
-            qDebug() << "lastCandle.openPrice :" << lastCandle.openPrice;
-            qDebug() << "lastCandle.closePrice :" << lastCandle.closePrice;
-            qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
-            qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-            activeProfitPlan->pullOut(1);
-            m_hasBoughtAsset = false;
-            m_thisPlanHigh = 0;
-            return;
-        }
+        // // soft moving stop loss
+        // const auto &lastSmallTimeframeCandles = smallTimeframeCandleHolder.candleData();
+        // auto lastCandle = lastSmallTimeframeCandles.last();
+        // if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint && lastCandle.closePrice < lastCandle.openPrice)
+        // {
+        //     qDebug() << QStringLiteral("----------Selling %1 StopMovingSoft----------").arg(m_pair.toString());
+        //     qDebug() << "price :" << price;
+        //     qDebug() << "m_entryPrice :" << m_entryPrice;
+        //     qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+        //     qDebug() << "lastCandle.openPrice :" << lastCandle.openPrice;
+        //     qDebug() << "lastCandle.closePrice :" << lastCandle.closePrice;
+        //     qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+        //     qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+        //     activeProfitPlan->pullOut(1);
+        //     m_hasBoughtAsset = false;
+        //     m_thisPlanHigh = 0;
+        //     return;
+        // }
         // tp
         if(!bigTimeframeObserver.hasUpperResistance())
         {
