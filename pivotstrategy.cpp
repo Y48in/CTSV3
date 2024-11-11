@@ -9,9 +9,9 @@ PivotStrategy::PivotStrategy(QObject *parent)
             m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
         });
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
-        // QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::initialized, this, [&]() {
-        //     m_allTimeHigh = std::max(m_allTimeHigh, m_observerPacks[timeframe]->observer.allTimeHighInProbedCandles());
-        // });
+        QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::initialized, this, [=, this]() {
+            m_allTimeHigh = std::max(m_allTimeHigh, m_observerPacks[timeframe]->observer.allTimeHighInProbedCandles());
+        });
     };
     QTimer::singleShot(0, this, [=, this]() {
         // auto timeframes = requiredCandleSubscriptionTimeframes();
@@ -79,13 +79,13 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour2]->observer;
     if(!bigTimeframeObserver.isInitialized())
         return;
-    if(price > m_thisPlanHigh)
-        m_thisPlanHigh = price;
     if(m_hasBoughtAsset)
     {
+        if(price > m_thisPlanHigh)
+            m_thisPlanHigh = price;
         if(price < m_entryPrice && std::abs(price - m_entryPrice)/m_entryPrice > m_stopLossThresholdFromBuyPoint)
         {
-            qDebug() << QStringLiteral("----------Selling %1 1----------").arg(m_pair.toString());
+            qDebug() << QStringLiteral("----------Selling %1 StopEntry----------").arg(m_pair.toString());
             qDebug() << "price :" << price;
             qDebug() << "m_entryPrice :" << m_entryPrice;
             qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
@@ -97,62 +97,74 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         }
         else
         {
-            if(!bigTimeframeObserver.hasUpperResistance())
+            if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint)
             {
-                if(qFuzzyCompare(m_thisPlanHigh, m_allTimeHigh) || m_thisPlanHigh > m_allTimeHigh)
-                {
-                    if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint)
-                    {
-                        qDebug() << QStringLiteral("----------Selling %1 2----------").arg(m_pair.toString());
-                        qDebug() << "price :" << price;
-                        qDebug() << "m_entryPrice :" << m_entryPrice;
-                        qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
-                        qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
-                        qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-                        activeProfitPlan->pullOut(1);
-                        m_hasBoughtAsset = false;
-                        m_thisPlanHigh = 0;
-                    }
-                }
-                else
-                {
-                    if(bigTimeframeObserver.hasLowerSupport() && std::abs(m_allTimeHigh-bigTimeframeObserver.lowerSupportMiddleValue())/bigTimeframeObserver.lowerSupportMiddleValue() > m_minLevelDistanceToATH)
-                    {
-                        if(price < m_allTimeHigh && std::abs(price - m_allTimeHigh)/m_allTimeHigh < m_closeToLevelThreshold)
-                        {
-                            qDebug() << QStringLiteral("----------Selling %1 3----------").arg(m_pair.toString());
-                            qDebug() << "price :" << price;
-                            qDebug() << "m_entryPrice :" << m_entryPrice;
-                            qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
-                            qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
-                            qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-                            qDebug() << "lowerSupportMiddleValue :" << bigTimeframeObserver.lowerSupportMiddleValue();
-                            qDebug() << "m_minLevelDistanceToATH :" << m_minLevelDistanceToATH;
-                            activeProfitPlan->pullOut(1);
-                            m_hasBoughtAsset = false;
-                            m_thisPlanHigh = 0;
-                        }
-                    }
-                }
+                qDebug() << QStringLiteral("----------Selling %1 StopMoving----------").arg(m_pair.toString());
+                qDebug() << "price :" << price;
+                qDebug() << "m_entryPrice :" << m_entryPrice;
+                qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+                qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+                qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+                activeProfitPlan->pullOut(1);
+                m_hasBoughtAsset = false;
+                m_thisPlanHigh = 0;
             }
-            else
-            {
-                const auto &upperResistanceMiddleValue = bigTimeframeObserver.upperResistanceMiddleValue();
-                if(price > upperResistanceMiddleValue || std::abs(price - upperResistanceMiddleValue)/upperResistanceMiddleValue < m_closeToLevelThreshold)
-                {
-                    qDebug() << QStringLiteral("----------Selling %1 4----------").arg(m_pair.toString());
-                    qDebug() << "price :" << price;
-                    qDebug() << "m_entryPrice :" << m_entryPrice;
-                    qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
-                    qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
-                    qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-                    qDebug() << "upperResistanceMiddleValue :" << upperResistanceMiddleValue;
-                    qDebug() << "m_closeToLevelThreshold :" << m_closeToLevelThreshold;
-                    activeProfitPlan->pullOut(1);
-                    m_hasBoughtAsset = false;
-                    m_thisPlanHigh = 0;
-                }
-            }
+            // if(!bigTimeframeObserver.hasUpperResistance())
+            // {
+            //     if(qFuzzyCompare(m_thisPlanHigh, m_allTimeHigh) || m_thisPlanHigh > m_allTimeHigh)
+            //     {
+            //         if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint)
+            //         {
+            //             qDebug() << QStringLiteral("----------Selling %1 2----------").arg(m_pair.toString());
+            //             qDebug() << "price :" << price;
+            //             qDebug() << "m_entryPrice :" << m_entryPrice;
+            //             qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+            //             qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+            //             qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+            //             activeProfitPlan->pullOut(1);
+            //             m_hasBoughtAsset = false;
+            //             m_thisPlanHigh = 0;
+            //         }
+            //     }
+            //     else
+            //     {
+            //         if(bigTimeframeObserver.hasLowerSupport() && std::abs(m_allTimeHigh-bigTimeframeObserver.lowerSupportMiddleValue())/bigTimeframeObserver.lowerSupportMiddleValue() > m_minLevelDistanceToATH)
+            //         {
+            //             if(price < m_allTimeHigh && std::abs(price - m_allTimeHigh)/m_allTimeHigh < m_closeToLevelThreshold)
+            //             {
+            //                 qDebug() << QStringLiteral("----------Selling %1 3----------").arg(m_pair.toString());
+            //                 qDebug() << "price :" << price;
+            //                 qDebug() << "m_entryPrice :" << m_entryPrice;
+            //                 qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+            //                 qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+            //                 qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+            //                 qDebug() << "lowerSupportMiddleValue :" << bigTimeframeObserver.lowerSupportMiddleValue();
+            //                 qDebug() << "m_minLevelDistanceToATH :" << m_minLevelDistanceToATH;
+            //                 activeProfitPlan->pullOut(1);
+            //                 m_hasBoughtAsset = false;
+            //                 m_thisPlanHigh = 0;
+            //             }
+            //         }
+            //     }
+            // }
+            // else
+            // {
+            //     const auto &upperResistanceMiddleValue = bigTimeframeObserver.upperResistanceMiddleValue();
+            //     if(price > upperResistanceMiddleValue || std::abs(price - upperResistanceMiddleValue)/upperResistanceMiddleValue < m_closeToLevelThreshold)
+            //     {
+            //         qDebug() << QStringLiteral("----------Selling %1 4----------").arg(m_pair.toString());
+            //         qDebug() << "price :" << price;
+            //         qDebug() << "m_entryPrice :" << m_entryPrice;
+            //         qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
+            //         qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+            //         qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+            //         qDebug() << "upperResistanceMiddleValue :" << upperResistanceMiddleValue;
+            //         qDebug() << "m_closeToLevelThreshold :" << m_closeToLevelThreshold;
+            //         activeProfitPlan->pullOut(1);
+            //         m_hasBoughtAsset = false;
+            //         m_thisPlanHigh = 0;
+            //     }
+            // }
         }
     }
 }

@@ -717,19 +717,19 @@ void SpotMarketManager::onBalanceAvailableChanged(Currency changedCurrency, doub
             else
             {
                 bool allSubscribedStrategiesInitialized {true};
-                // TODO: uncomment after placing database for loading entry price
-                // if(subscribedStrategiesPerBaseCurrency.contains(changedCurrency))
-                // {
-                //     const auto &subscribedStrategies = subscribedStrategiesPerBaseCurrency[changedCurrency];
-                //     for(const auto &subscribedStrategy : std::as_const(subscribedStrategies))
-                //     {
-                //         if(!initializedBaseCurrencies.contains(subscribedStrategy) || !initializedBaseCurrencies[subscribedStrategy].contains(changedCurrency))
-                //         {
-                //             allSubscribedStrategiesInitialized = false;
-                //             break;
-                //         }
-                //     }
-                // }
+                // TODO: place database for loading each strategy runtime variables so that this works correctly. for now just have a strategy open on each pair to avoid sell
+                if(subscribedStrategiesPerBaseCurrency.contains(changedCurrency))
+                {
+                    const auto &subscribedStrategies = subscribedStrategiesPerBaseCurrency[changedCurrency];
+                    for(const auto &subscribedStrategy : std::as_const(subscribedStrategies))
+                    {
+                        if(!initializedBaseCurrencies.contains(subscribedStrategy) || !initializedBaseCurrencies[subscribedStrategy].contains(changedCurrency))
+                        {
+                            allSubscribedStrategiesInitialized = false;
+                            break;
+                        }
+                    }
+                }
                 if(allSubscribedStrategiesInitialized)
                 {
                     handlePullOutSignal(changedCurrency, 1);
