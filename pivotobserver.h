@@ -35,6 +35,9 @@ public:
 
     double allTimeHighInProbedCandles() const;
 
+    bool isInsideSupportLevel(CandleData smallerTimeframeCandle) const;
+    bool isInsideResistanceLevel(CandleData smallerTimeframeCandle) const;
+
 signals:
     void initialized();
     void requestCandleData(QDateTime start, QDateTime end);
@@ -69,9 +72,11 @@ private:
     quint32 m_slidingWindowSize {50};
     struct ResistanceSupportLevelDetails {
         // for extra information only. not used in decision making
+        bool isSupport;
         QSet<QDateTime> correspondingCandleTimes;
         QDateTime lastCandleTime;
         quint8 numberOfClosedCandlesOnOppositeSide {0};
+        CandleData lastCandle;
     };
     // key is the middle price of the resistance level
     QMap<ReliableDouble, ResistanceSupportLevelDetails> resistanceLevels;
@@ -80,7 +85,7 @@ private:
     QMap<ReliableDouble, ResistanceSupportLevelDetails> supportLevels;
     QHash<QDateTime, ReliableDouble> lastCandleTimeToSupportLevelHash;
     inline void removeFirstEntry();
-    double m_identicalLevelsComparisonThreshold {0.01};
+    double m_identicalLevelsComparisonThreshold {0.03};
     double m_allTimeHighInProbedCandles {0};
 };
 
