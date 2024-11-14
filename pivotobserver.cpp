@@ -1,6 +1,6 @@
 #include "pivotobserver.h"
 
-PivotObserver::PivotObserver(Timeframe::TimeframeEnum timeframe, QObject *parent)
+PivotObserver::PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe, QObject *parent)
     : QObject{parent}
     , m_timeframe {timeframe}
 {
@@ -10,6 +10,15 @@ PivotObserver::PivotObserver(Timeframe::TimeframeEnum timeframe, QObject *parent
     QTimer::singleShot(0, this, [&]() {
         requestMissingCandleData();
     });
+
+    for(auto i = sliderWindowConfigs.cbegin(), end = sliderWindowConfigs.cend(); i != end; ++i)
+    {
+        const auto &windowSize = i.key();
+        const auto &sliderConfig = i.value();
+        auto slider = QSharedPointer<SliderProcessor>::create(windowSize);
+        slider->m_identicalLevelsComparisonThreshold = sliderConfig.identicalLevelsComparisonThreshold;
+        sliders.insert(windowSize, slider);
+    }
 }
 
 void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
@@ -99,7 +108,7 @@ bool PivotObserver::addNewCandle(const QDateTime &candleOpenTime, const CandleDa
     }
     else if(thisIntervalMS < 1.5*Timeframe::getCandleIntervalMS(m_timeframe))
     {
-        lastOpenCandleData = candleData;
+        m_lastOpenCandleData = candleData;
         if(!lastOpenCandleValid)
         {
             lastOpenCandleTime = candleOpenTime;
@@ -118,12 +127,12 @@ bool PivotObserver::addNewCandle(const QDateTime &candleOpenTime, const CandleDa
         else
         {
             ObserverData dataToPush;
-            dataToPush.pricePoint = getPricePoint(lastOpenCandleData, CandlePricePointCalculationMethod::Close);
-            dataToPush.candleData = lastOpenCandleData;
+            dataToPush.pricePoint = getPricePoint(m_lastOpenCandleData, CandlePricePointCalculationMethod::Close);
+            dataToPush.candleData = m_lastOpenCandleData;
             m_observerData.insert(lastOpenCandleTime, dataToPush);
             removeFirstEntry();
             processLastCandleData();
-            lastOpenCandleData = candleData;
+            m_lastOpenCandleData = candleData;
             lastOpenCandleTime = candleOpenTime;
         }
     }
@@ -162,28 +171,28 @@ void PivotObserver::setIsInitialized(bool newIsInitialized)
         emit initialized();
 }
 
-bool PivotObserver::hasUpperResistance() const
+bool PivotObserver::hasUpperResistance(quint32 targetSliderWindowSize) const
 {
-    return !resistanceLevels.isEmpty();
+    return !sliders[targetSliderWindowSize]->resistanceLevels.isEmpty();
 }
 
-double PivotObserver::upperResistanceMiddleValue() const
+CandleData PivotObserver::upperResistanceCandle(quint32 targetSliderWindowSize) const
 {
-    if(resistanceLevels.isEmpty())
-        return 0;
-    return resistanceLevels.firstKey();
+    if(sliders[targetSliderWindowSize]->resistanceLevels.isEmpty())
+        return CandleData();
+    return sliders[targetSliderWindowSize]->resistanceLevels.first().lastCandle;
 }
 
-bool PivotObserver::hasLowerSupport() const
+bool PivotObserver::hasLowerSupport(quint32 targetSliderWindowSize) const
 {
-    return !supportLevels.isEmpty();
+    return !sliders[targetSliderWindowSize]->supportLevels.isEmpty();
 }
 
-double PivotObserver::lowerSupportMiddleValue() const
+CandleData PivotObserver::lowerSupportCandle(quint32 targetSliderWindowSize) const
 {
-    if(supportLevels.isEmpty())
-        return 0;
-    return supportLevels.lastKey();
+    if(sliders[targetSliderWindowSize]->supportLevels.isEmpty())
+        return CandleData();
+    return sliders[targetSliderWindowSize]->supportLevels.last().lastCandle;
 }
 
 void PivotObserver::requestMissingCandleData()
@@ -204,156 +213,193 @@ void PivotObserver::requestMissingCandleData()
     emit requestCandleData(startTime, endTime);
 }
 
+const QMap<QDateTime, PivotObserver::ObserverData> & PivotObserver::observerData() const
+{
+    return m_observerData;
+}
+
 void PivotObserver::processLastCandleData()
 {
-    auto calculateMinMax = [&](QMap<QDateTime, ObserverData>::const_iterator it, QMap<QDateTime, ObserverData>::const_iterator end) {
-        double minValue = end->candleData.lowestPrice;
-        double maxValue = end->candleData.highestPrice;
-        while(it != end)
-        {
-            if(it->candleData.highestPrice > maxValue)
-                maxValue = it->candleData.highestPrice;
-            if(it->candleData.lowestPrice < minValue)
-                minValue = it->candleData.lowestPrice;
-            ++it;
-        }
-        return QPair<ReliableDouble, ReliableDouble>(minValue, maxValue);
-    };
-    auto insertLevel = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails> &levelsHash, QHash<QDateTime, ReliableDouble> &timeToLevelsHash, QDateTime levelLastTriggerTime, const CandleData &lastCandle, bool isSupport) {
-        ReliableDouble levelLastPrice;
-        if(isSupport)
-            levelLastPrice = (lastCandle.closePrice + lastCandle.lowestPrice)/2;
-        else
-            levelLastPrice = (lastCandle.closePrice + lastCandle.highestPrice)/2;
-        auto insertNormally = [&]() {
-            levelsHash[levelLastPrice].isSupport = isSupport;
-            levelsHash[levelLastPrice].lastCandle = lastCandle;
-            levelsHash[levelLastPrice].lastCandleTime = levelLastTriggerTime;
-            levelsHash[levelLastPrice].correspondingCandleTimes.insert(levelLastTriggerTime);
-            timeToLevelsHash.insert(levelLastTriggerTime, levelLastPrice);
-        };
-        if(levelsHash.isEmpty())
-        {
-            insertNormally();
-            return;
-        }
-        // check if this level price is close enough to the nearest levels
-        auto updateEntry = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails>::iterator it) {
-            // update old level with new one
-            const auto &previousLastCandleTime = it->lastCandleTime;
-            timeToLevelsHash.remove(previousLastCandleTime);
-            auto &newLevelHashEntryRef = levelsHash[levelLastPrice];
-            newLevelHashEntryRef.correspondingCandleTimes.unite(it->correspondingCandleTimes);
-            newLevelHashEntryRef.isSupport = isSupport;
-            newLevelHashEntryRef.lastCandle = lastCandle;
-            newLevelHashEntryRef.lastCandleTime = levelLastTriggerTime;
-            newLevelHashEntryRef.correspondingCandleTimes.insert(levelLastTriggerTime);
-            levelsHash.remove(it.key());
-            timeToLevelsHash.insert(levelLastTriggerTime, levelLastPrice);
-        };
-        auto upperElementIterator = levelsHash.upperBound(levelLastPrice);
-        bool inserted {false};
-        if(upperElementIterator != levelsHash.end())
-        {
-            // if(std::abs(levelLastPrice - upperElementIterator.key())/upperElementIterator.key() < m_identicalLevelsComparisonThreshold)
-            // {
-            //     updateEntry(upperElementIterator);
-            //     inserted = true;
-            // }
+    for(auto i = sliders.begin(), end = sliders.end(); i != end; ++i)
+    {
+        const auto &sliderWindowSize = i.key();
+        auto &sliderData = *i.value();
+        auto insertLevel = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails> &levelsHash, QHash<QDateTime, ReliableDouble> &timeToLevelsHash, QDateTime levelLastTriggerTime, const CandleData &lastCandle, bool isSupport) {
+            ReliableDouble levelLastPrice;
             if(isSupport)
             {
-                if((lastCandle.lowestPrice < upperElementIterator->lastCandle.closePrice && lastCandle.lowestPrice > upperElementIterator->lastCandle.lowestPrice)
-                    || (lastCandle.closePrice < upperElementIterator->lastCandle.closePrice && lastCandle.closePrice > upperElementIterator->lastCandle.lowestPrice)
-                    || (lastCandle.lowestPrice < upperElementIterator->lastCandle.lowestPrice && lastCandle.closePrice > upperElementIterator->lastCandle.closePrice)
-                    || std::abs(lastCandle.lowestPrice - upperElementIterator->lastCandle.lowestPrice)/upperElementIterator->lastCandle.lowestPrice < m_identicalLevelsComparisonThreshold
-                    || std::abs(lastCandle.closePrice - upperElementIterator->lastCandle.closePrice)/upperElementIterator->lastCandle.closePrice < m_identicalLevelsComparisonThreshold)
-                {
-                    updateEntry(upperElementIterator);
-                    inserted = true;
-                }
+                levelLastPrice = lastCandle.lowestPrice;
+                sliderData.trendDetector->newMinimum(levelLastTriggerTime, lastCandle);
             }
             else
             {
-                if((lastCandle.highestPrice > upperElementIterator->lastCandle.closePrice && lastCandle.highestPrice < upperElementIterator->lastCandle.highestPrice)
-                    || (lastCandle.closePrice > upperElementIterator->lastCandle.closePrice && lastCandle.closePrice < upperElementIterator->lastCandle.highestPrice)
-                    || (lastCandle.highestPrice > upperElementIterator->lastCandle.highestPrice && lastCandle.closePrice < upperElementIterator->lastCandle.closePrice)
-                    || std::abs(lastCandle.highestPrice - upperElementIterator->lastCandle.highestPrice)/upperElementIterator->lastCandle.highestPrice < m_identicalLevelsComparisonThreshold
-                    || std::abs(lastCandle.closePrice - upperElementIterator->lastCandle.closePrice)/upperElementIterator->lastCandle.closePrice < m_identicalLevelsComparisonThreshold)
+                levelLastPrice = lastCandle.highestPrice;
+                sliderData.trendDetector->newMaximum(levelLastTriggerTime, lastCandle);
+            }
+            auto insertNormally = [&]() {
+                levelsHash[levelLastPrice].isSupport = isSupport;
+                levelsHash[levelLastPrice].lastCandle = lastCandle;
+                levelsHash[levelLastPrice].lastCandleTime = levelLastTriggerTime;
+                levelsHash[levelLastPrice].correspondingCandleTimes.insert(levelLastTriggerTime);
+                timeToLevelsHash.insert(levelLastTriggerTime, levelLastPrice);
+            };
+            if(levelsHash.isEmpty())
+            {
+                insertNormally();
+                return;
+            }
+            // check if this level price is close enough to the nearest levels
+            auto updateEntry = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails>::iterator it) {
+                // update old level with new one
+                const auto &previousLastCandleTime = it->lastCandleTime;
+                timeToLevelsHash.remove(previousLastCandleTime);
+                auto &newLevelHashEntryRef = levelsHash[levelLastPrice];
+                // TODO: do not grow set indefinitely
+                newLevelHashEntryRef.correspondingCandleTimes.unite(it->correspondingCandleTimes);
+                newLevelHashEntryRef.isSupport = isSupport;
+                newLevelHashEntryRef.lastCandle = lastCandle;
+                newLevelHashEntryRef.lastCandleTime = levelLastTriggerTime;
+                newLevelHashEntryRef.correspondingCandleTimes.insert(levelLastTriggerTime);
+                levelsHash.remove(it.key());
+                timeToLevelsHash.insert(levelLastTriggerTime, levelLastPrice);
+            };
+            bool inserted {false};
+            auto checkUpdateEntry = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails>::iterator it) {
+                double previousUpperBound;
+                double previousLowerBound;
+                if(it->isSupport)
                 {
-                    updateEntry(upperElementIterator);
+                    previousUpperBound = std::min(it->lastCandle.closePrice, it->lastCandle.openPrice);
+                    previousLowerBound = it->lastCandle.lowestPrice;
+                }
+                else
+                {
+                    previousUpperBound = it->lastCandle.highestPrice;
+                    previousLowerBound = std::max(it->lastCandle.closePrice, it->lastCandle.openPrice);
+                }
+                double newUpperBound;
+                double newLowerBound;
+                if(isSupport)
+                {
+                    newUpperBound = std::min(lastCandle.closePrice, lastCandle.openPrice);
+                    newLowerBound = lastCandle.lowestPrice;
+                }
+                else
+                {
+                    newUpperBound = lastCandle.highestPrice;
+                    newLowerBound = std::max(lastCandle.closePrice, lastCandle.openPrice);
+                }
+                if((newLowerBound < previousUpperBound && newLowerBound > previousLowerBound)
+                    || (newUpperBound < previousUpperBound && newUpperBound > previousLowerBound)
+                    || (std::abs(newUpperBound-previousLowerBound)/previousLowerBound < sliderData.m_identicalLevelsComparisonThreshold || std::abs(newLowerBound-previousUpperBound)/previousUpperBound < sliderData.m_identicalLevelsComparisonThreshold)
+                    || (newLowerBound < previousLowerBound && newUpperBound > previousUpperBound))
+                {
+                    updateEntry(it);
                     inserted = true;
                 }
+            };
+            auto upperElementIterator = levelsHash.upperBound(levelLastPrice);
+            if(upperElementIterator != levelsHash.end())
+            {
+                checkUpdateEntry(upperElementIterator);
+            }
+            upperElementIterator = levelsHash.upperBound(levelLastPrice);
+            if(upperElementIterator == levelsHash.begin())
+            {
+                // this means there is no previous element. insert normally and return
+                insertNormally();
+                return;
+            }
+            auto previousElementIterator = std::prev(upperElementIterator, 1);
+            if(inserted)
+            {
+                if(previousElementIterator == levelsHash.begin())
+                    return;
+                previousElementIterator = std::prev(previousElementIterator, 1);
+                checkUpdateEntry(previousElementIterator);
+            }
+            else
+            {
+                checkUpdateEntry(previousElementIterator);
+            }
+            if(!inserted)
+                insertNormally();
+        };
+        auto calculateMinMax = [&](QMap<QDateTime, ObserverData>::const_iterator it, QMap<QDateTime, ObserverData>::const_iterator end) {
+            double minValue = end->candleData.lowestPrice;
+            double maxValue = end->candleData.highestPrice;
+            while(it != end)
+            {
+                if(it->candleData.highestPrice > maxValue)
+                    maxValue = it->candleData.highestPrice;
+                if(it->candleData.lowestPrice < minValue)
+                    minValue = it->candleData.lowestPrice;
+                ++it;
+            }
+            return QPair<ReliableDouble, ReliableDouble>(minValue, maxValue);
+        };
+        if(m_observerData.size() >= 2*sliderWindowSize - 1)
+        {
+            const auto &targetElementIterator = std::prev(m_observerData.cend(), sliderWindowSize);
+            auto entryMinMaxPair = calculateMinMax(std::prev(targetElementIterator, sliderWindowSize - 1), targetElementIterator);
+            auto exitMinMaxPair = calculateMinMax(targetElementIterator, std::prev(m_observerData.cend(), 1));
+            ReliableDouble targetElementLowestPrice = targetElementIterator->candleData.lowestPrice;
+            ReliableDouble targetElementHighestPrice = targetElementIterator->candleData.highestPrice;
+            if(targetElementLowestPrice == entryMinMaxPair.first && targetElementLowestPrice == exitMinMaxPair.first)
+            {
+                insertLevel(sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, targetElementIterator.key(), targetElementIterator->candleData, true);
+            }
+            else if(targetElementHighestPrice == entryMinMaxPair.second && targetElementHighestPrice == exitMinMaxPair.second)
+            {
+                insertLevel(sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, targetElementIterator.key(), targetElementIterator->candleData, false);
             }
         }
-        upperElementIterator = levelsHash.upperBound(levelLastPrice);
-        // this means there is no previous element. insert normally and return
-        if(upperElementIterator == levelsHash.begin())
+        // check for level direction changes
+        auto transferLevel = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails> &fromLevelHash, QHash<QDateTime, ReliableDouble> &fromTimeToLevelHash, QMap<ReliableDouble, ResistanceSupportLevelDetails>::iterator fromIt
+                                 , QMap<ReliableDouble, ResistanceSupportLevelDetails> &toLevelHash, QHash<QDateTime, ReliableDouble> &toTimeToLevelHash, bool isEndTargetSupport)
         {
-            insertNormally();
-            return;
-        }
-        auto previousElementIterator = std::prev(upperElementIterator, 1);
-        if(std::abs(levelLastPrice - previousElementIterator.key())/previousElementIterator.key() < m_identicalLevelsComparisonThreshold)
+            const auto &targetCandleTime = fromIt->lastCandleTime;
+            const auto &targetLevelPricePoint = fromIt.key();
+            insertLevel(toLevelHash, toTimeToLevelHash, targetCandleTime, fromIt->lastCandle, isEndTargetSupport);
+            toLevelHash[targetLevelPricePoint].correspondingCandleTimes.unite(fromIt->correspondingCandleTimes);
+            fromTimeToLevelHash.remove(targetCandleTime);
+            fromLevelHash.remove(targetLevelPricePoint);
+        };
+        const auto &newCandleClosePrice = m_observerData.last().candleData.closePrice;
+        auto nextHigherSupportIterator = sliderData.supportLevels.upperBound(newCandleClosePrice);
+        while(nextHigherSupportIterator != sliderData.supportLevels.end())
         {
-            updateEntry(previousElementIterator);
-            inserted = true;
+            ++(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide);
+            if(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide >= 1)
+            {
+                transferLevel(sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, nextHigherSupportIterator, sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, nextHigherSupportIterator->isSupport);
+                nextHigherSupportIterator = sliderData.supportLevels.upperBound(newCandleClosePrice);
+                continue;
+            }
+            ++nextHigherSupportIterator;
         }
-        if(!inserted)
-            insertNormally();
-    };
-    if(m_observerData.size() >= 2*m_slidingWindowSize - 1)
-    {
-        const auto &targetElementIterator = std::prev(m_observerData.cend(), m_slidingWindowSize);
-        auto entryMinMaxPair = calculateMinMax(std::prev(targetElementIterator, m_slidingWindowSize - 1), targetElementIterator);
-        auto exitMinMaxPair = calculateMinMax(targetElementIterator, std::prev(m_observerData.cend(), 1));
-        ReliableDouble targetElementLowestPrice = targetElementIterator->candleData.lowestPrice;
-        ReliableDouble targetElementHighestPrice = targetElementIterator->candleData.highestPrice;
-        if(targetElementLowestPrice == entryMinMaxPair.first && targetElementLowestPrice == exitMinMaxPair.first)
-        {
-            insertLevel(supportLevels, lastCandleTimeToSupportLevelHash, targetElementIterator.key(), targetElementIterator->candleData, true);
-        }
-        else if(targetElementHighestPrice == entryMinMaxPair.second && targetElementHighestPrice == exitMinMaxPair.second)
-        {
-            insertLevel(resistanceLevels, lastCandleTimeToResistantLevelHash, targetElementIterator.key(), targetElementIterator->candleData, false);
-        }
-    }
-    // check for level direction changes
-    auto transferLevel = [&](QMap<ReliableDouble, ResistanceSupportLevelDetails> &fromLevelHash, QHash<QDateTime, ReliableDouble> &fromTimeToLevelHash, QMap<ReliableDouble, ResistanceSupportLevelDetails>::iterator fromIt
-                             , QMap<ReliableDouble, ResistanceSupportLevelDetails> &toLevelHash, QHash<QDateTime, ReliableDouble> &toTimeToLevelHash, bool isEndTargetSupport)
-    {
-        const auto &targetCandleTime = fromIt->lastCandleTime;
-        const auto &targetLevelPricePoint = fromIt.key();
-        insertLevel(toLevelHash, toTimeToLevelHash, targetCandleTime, fromIt->lastCandle, isEndTargetSupport);
-        toLevelHash[targetLevelPricePoint].correspondingCandleTimes.unite(fromIt->correspondingCandleTimes);
-        fromTimeToLevelHash.remove(targetCandleTime);
-        fromLevelHash.remove(targetLevelPricePoint);
-    };
-    const auto &newCandleClosePrice = m_observerData.last().candleData.closePrice;
-    auto nextHigherSupportIterator = supportLevels.upperBound(newCandleClosePrice);
-    while(nextHigherSupportIterator != supportLevels.end())
-    {
-        ++(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide);
-        if(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide >= 1)
-        {
-            transferLevel(supportLevels, lastCandleTimeToSupportLevelHash, nextHigherSupportIterator, resistanceLevels, lastCandleTimeToResistantLevelHash, false);
-            nextHigherSupportIterator = supportLevels.upperBound(newCandleClosePrice);
-            continue;
-        }
-        ++nextHigherSupportIterator;
-    }
 
-    auto nextLowerResistanceIterator = resistanceLevels.upperBound(newCandleClosePrice);
-    while (nextLowerResistanceIterator != resistanceLevels.begin()) {
-        --nextLowerResistanceIterator;
-        ++(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide);
-        if(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide >= 1)
-        {
-            transferLevel(resistanceLevels, lastCandleTimeToResistantLevelHash, nextLowerResistanceIterator, supportLevels, lastCandleTimeToSupportLevelHash, true);
-            emit resistanceBroke();
-            nextLowerResistanceIterator = resistanceLevels.upperBound(newCandleClosePrice);
-            continue;
-        }
-    };
+        auto nextLowerResistanceIterator = sliderData.resistanceLevels.upperBound(newCandleClosePrice);
+        while (nextLowerResistanceIterator != sliderData.resistanceLevels.begin()) {
+            --nextLowerResistanceIterator;
+            if(nextLowerResistanceIterator->lastCandle.highestPrice < newCandleClosePrice)
+            {
+                ++(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide);
+                if(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide >= 1)
+                {
+                    transferLevel(sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, nextLowerResistanceIterator, sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, nextLowerResistanceIterator->isSupport);
+                    emit resistanceBroke(sliderWindowSize);
+                    nextLowerResistanceIterator = sliderData.resistanceLevels.upperBound(newCandleClosePrice);
+                    continue;
+                }
+            }
+        };
+    }
+}
+
+CandleData PivotObserver::lastOpenCandleData() const
+{
+    return m_lastOpenCandleData;
 }
 
 void PivotObserver::removeFirstEntry()
@@ -367,8 +413,13 @@ void PivotObserver::removeFirstEntry()
             timeToLevelsHash.remove(candleToRemoveTime);
         }
     };
-    removeLevel(supportLevels, lastCandleTimeToSupportLevelHash);
-    removeLevel(resistanceLevels, lastCandleTimeToResistantLevelHash);
+    for(auto i = sliders.begin(), end = sliders.end(); i != end; ++i)
+    {
+        const auto &sliderWindowSize = i.key();
+        auto &sliderData = *i.value();
+        removeLevel(sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash);
+        removeLevel(sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash);
+    }
     m_observerData.erase(m_observerData.cbegin());
 }
 
@@ -377,24 +428,36 @@ double PivotObserver::allTimeHighInProbedCandles() const
     return m_allTimeHighInProbedCandles;
 }
 
-bool PivotObserver::isInsideSupportLevel(CandleData smallerTimeframeCandle) const
+bool PivotObserver::isInsideSupportLevel(quint32 targetSliderWindowSize, CandleData smallerTimeframeCandle) const
 {
-    if(!hasLowerSupport())
+    if(!hasLowerSupport(targetSliderWindowSize))
         return false;
-    const auto &targetSupportLevel = supportLevels.last();
+    const auto &targetSlider = *sliders[targetSliderWindowSize];
+    const auto &targetSupportLevel = targetSlider.supportLevels.last();
     return (smallerTimeframeCandle.openPrice < targetSupportLevel.lastCandle.closePrice && smallerTimeframeCandle.openPrice > targetSupportLevel.lastCandle.lowestPrice)
            || (smallerTimeframeCandle.closePrice < targetSupportLevel.lastCandle.closePrice && smallerTimeframeCandle.closePrice > targetSupportLevel.lastCandle.lowestPrice)
            || (smallerTimeframeCandle.openPrice < targetSupportLevel.lastCandle.lowestPrice && smallerTimeframeCandle.closePrice > targetSupportLevel.lastCandle.closePrice);
 }
 
-bool PivotObserver::isInsideResistanceLevel(CandleData smallerTimeframeCandle) const
+bool PivotObserver::isInsideResistanceLevel(quint32 targetSliderWindowSize, CandleData smallerTimeframeCandle) const
 {
-    if(!hasUpperResistance())
+    if(!hasUpperResistance(targetSliderWindowSize))
         return false;
-    const auto &resistanceLevel = resistanceLevels.first();
+    const auto &targetSlider = *sliders[targetSliderWindowSize];
+    const auto &resistanceLevel = targetSlider.resistanceLevels.first();
     return (smallerTimeframeCandle.openPrice > resistanceLevel.lastCandle.closePrice && smallerTimeframeCandle.openPrice < resistanceLevel.lastCandle.highestPrice)
            || (smallerTimeframeCandle.closePrice > resistanceLevel.lastCandle.closePrice && smallerTimeframeCandle.closePrice < resistanceLevel.lastCandle.highestPrice)
            || (smallerTimeframeCandle.openPrice > resistanceLevel.lastCandle.highestPrice && smallerTimeframeCandle.closePrice < resistanceLevel.lastCandle.closePrice);
+}
+
+bool PivotObserver::isTrendRising(quint32 targetSliderWindowSize) const
+{
+    return sliders[targetSliderWindowSize]->trendDetector->isTrendRising();
+}
+
+bool PivotObserver::isTrendFalling(quint32 targetSliderWindowSize) const
+{
+    return sliders[targetSliderWindowSize]->trendDetector->isTrendFalling();
 }
 
 quint32 PivotObserver::totalWorkingCandleCount() const

@@ -3,8 +3,8 @@
 PivotStrategy::PivotStrategy(QObject *parent)
 : StrategyModuleBase {parent}
 {
-    auto initializeForTimeframe = [=, this](Timeframe::TimeframeEnum timeframe) {
-        m_observerPacks[timeframe].reset(new ObserverPack {timeframe});
+    auto initializeForTimeframe = [=, this](QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe) {
+        m_observerPacks[timeframe].reset(new ObserverPack {sliderWindowConfigs, timeframe});
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
             m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
         });
@@ -14,44 +14,51 @@ PivotStrategy::PivotStrategy(QObject *parent)
         });
     };
     QTimer::singleShot(0, this, [=, this]() {
-        // auto timeframes = requiredCandleSubscriptionTimeframes();
-        // for(const auto &timeframe : std::as_const(timeframes))
-        // {
-        //     initializeForTimeframe(timeframe);
-        // }
-        initializeForTimeframe(Timeframe::Hour4);
         if(!activeProfitPlan)
             createNewProfitPlan(MarketStatus::Rising, 1, false);
+
+        QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs;
+        sliderWindowConfigs[18].identicalLevelsComparisonThreshold = 0.02;
+        sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.02;
+        initializeForTimeframe(sliderWindowConfigs, Timeframe::Hour4);
+        m_observerPacks[Timeframe::Hour4]->observer.setTotalWorkingCandleCount(4000);
+        sliderWindowConfigs.clear();
+        sliderWindowConfigs[45].identicalLevelsComparisonThreshold = 0.003;
+        sliderWindowConfigs[15].identicalLevelsComparisonThreshold = 0.002;
+        sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.001;
+        initializeForTimeframe(sliderWindowConfigs, Timeframe::Min1);
+        m_observerPacks[Timeframe::Min1]->observer.setTotalWorkingCandleCount(15*70);
+
         if(!isInitialized())
             QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
     });
 
-    QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
-        m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, Timeframe::Min15}, start, end, 1000);
-    });
-    QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::candleClosed, this, &PivotStrategy::processEntry);
+    // QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
+    //     m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, Timeframe::Min15}, start, end, 1000);
+    // });
+    // QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::candleClosed, this, &PivotStrategy::processEntry);
 }
 
 void PivotStrategy::candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data)
 {
     Timeframe::TimeframeEnum timeframe = candleID.timeframe;
-    if(timeframe == Timeframe::Hour4)
+    if(timeframe == Timeframe::Min1 || timeframe == Timeframe::Hour4)
     {
         if(!m_observerPacks.contains(timeframe))
             return;
         auto &channelObserver = m_observerPacks[timeframe]->observer;
         channelObserver.setCandleData(data);
     }
-    else if(timeframe == Timeframe::Min15)
-    {
-        smallTimeframeCandleHolder.setCandleData(data);
-    }
+    // else if(timeframe == Timeframe::Min15)
+    // {
+    //     smallTimeframeCandleHolder.setCandleData(data);
+    // }
 }
 
 QSet<Timeframe::TimeframeEnum> PivotStrategy::requiredCandleSubscriptionTimeframes()
 {
     QSet<Timeframe::TimeframeEnum> timeframes;
-    timeframes.insert(Timeframe::Min15);
+    timeframes.insert(Timeframe::Min1);
     timeframes.insert(Timeframe::Hour4);
     return timeframes;
 }
@@ -64,10 +71,10 @@ void PivotStrategy::onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPoint
         auto &channelObserver = observerPackObj->observer;
         channelObserver.addNewCandle(newCandleDataReport->candleOpenTime, *newCandleDataReport);
     }
-    else if(timeframe == Timeframe::Min15)
-    {
-        smallTimeframeCandleHolder.addNewCandle(newCandleDataReport->candleOpenTime, *newCandleDataReport);
-    }
+    // else if(timeframe == Timeframe::Min15)
+    // {
+    //     smallTimeframeCandleHolder.addNewCandle(newCandleDataReport->candleOpenTime, *newCandleDataReport);
+    // }
 }
 
 void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
@@ -219,15 +226,53 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
 void PivotStrategy::processEntry()
 {
     const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour4]->observer;
-    if(!bigTimeframeObserver.isInitialized())
+    const auto &smallTimeframeObserver = m_observerPacks[Timeframe::Min1]->observer;
+    if(!bigTimeframeObserver.isInitialized() || !smallTimeframeObserver.isInitialized())
         return;
-    if(!smallTimeframeCandleHolder.isInitialized())
-        return;
+    // if(!smallTimeframeCandleHolder.isInitialized())
+    //     return;
     if(!m_hasBoughtAsset)
     {
+        quint32 day1SliderWindow = 18;
+        quint32 hour4SliderWindow = 3;
+        if(!bigTimeframeObserver.hasLowerSupport(day1SliderWindow))
+            return;
+        auto checkPosition = [&](quint32 targetSliderWindow) {
+            auto upperResistanceCandle = bigTimeframeObserver.upperResistanceCandle(targetSliderWindow);
+            auto upperResistanceTargetPrice = std::max(upperResistanceCandle.closePrice, upperResistanceCandle.openPrice);
+            auto lowerSupportCandle = bigTimeframeObserver.lowerSupportCandle(targetSliderWindow);
+            auto lowerSupportTargetPrice = std::min(lowerSupportCandle.closePrice, lowerSupportCandle.openPrice);
+            double distanceBetweenLevels = upperResistanceTargetPrice - lowerSupportTargetPrice;
+            if(distanceBetweenLevels < 0)
+                return false;
+            auto currentPrice = smallTimeframeObserver.observerData().last().candleData.closePrice;
+            if(currentPrice < lowerSupportTargetPrice)
+                return false;
+            if(currentPrice > lowerSupportTargetPrice + distanceBetweenLevels/2)
+                return false;
+            return true;
+        };
+        if(bigTimeframeObserver.hasUpperResistance(day1SliderWindow))
+        {
+            if(!checkPosition(day1SliderWindow))
+                return;
+        }
+        else
+        {
+            if(bigTimeframeObserver.hasUpperResistance(hour4SliderWindow))
+            {
+                if(!checkPosition(hour4SliderWindow))
+                    return;
+            }
+        }
+        quint32 min15SliderWindow = 45;
+        if(!smallTimeframeObserver.isTrendRising(min15SliderWindow))
+            return;
+
+
         if(!bigTimeframeObserver.hasLowerSupport())
             return;
-        const auto &lowerSupportMiddlePricePoint = bigTimeframeObserver.lowerSupportMiddleValue();
+        const auto &lowerSupportMiddlePricePoint = bigTimeframeObserver.lowerSupportCandle();
         const auto &lastSmallTimeframeCandles = smallTimeframeCandleHolder.candleData();
         const auto &lastCandle = lastSmallTimeframeCandles.last();
         // must be a green candle

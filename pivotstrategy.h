@@ -26,8 +26,8 @@ private slots:
 private:
     void checkAndFillRequiredCandles();
     struct ObserverPack {
-        ObserverPack(Timeframe::TimeframeEnum timeframe)
-            : observer{timeframe}
+        ObserverPack(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe)
+            : observer{sliderWindowConfigs, timeframe}
         {}
         PivotObserver observer;
     };
@@ -42,7 +42,7 @@ private:
     double m_tpDistanceStep;
     double m_takeProfitPrice;
     double m_minLevelDistanceToATH {0.01};
-    CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};
+    // CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};
     double m_lastPrice {0};
 };
 
