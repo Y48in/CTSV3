@@ -8,7 +8,6 @@ PivotStrategy::PivotStrategy(QObject *parent)
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
             m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
         });
-        QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::initialized, this, [=, this]() {
             m_allTimeHigh = std::max(m_allTimeHigh, m_observerPacks[timeframe]->observer.allTimeHighInProbedCandles());
         });
@@ -18,16 +17,18 @@ PivotStrategy::PivotStrategy(QObject *parent)
             createNewProfitPlan(MarketStatus::Rising, 1, false);
 
         QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs;
-        sliderWindowConfigs[18].identicalLevelsComparisonThreshold = 0.02;
-        sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.02;
-        initializeForTimeframe(sliderWindowConfigs, Timeframe::Hour4);
-        m_observerPacks[Timeframe::Hour4]->observer.setTotalWorkingCandleCount(4000);
+        // sliderWindowConfigs[18].identicalLevelsComparisonThreshold = 0.02;
+        sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.01;
+        initializeForTimeframe(sliderWindowConfigs, Timeframe::Hour2);
+        m_observerPacks[Timeframe::Hour2]->observer.setTotalWorkingCandleCount(1000);
+        QObject::connect(&m_observerPacks[Timeframe::Hour2]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
         sliderWindowConfigs.clear();
-        sliderWindowConfigs[45].identicalLevelsComparisonThreshold = 0.003;
-        sliderWindowConfigs[15].identicalLevelsComparisonThreshold = 0.002;
+        // // sliderWindowConfigs[45].identicalLevelsComparisonThreshold = 0.003;
+        // // sliderWindowConfigs[15].identicalLevelsComparisonThreshold = 0.002;
         sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.001;
-        initializeForTimeframe(sliderWindowConfigs, Timeframe::Min1);
-        m_observerPacks[Timeframe::Min1]->observer.setTotalWorkingCandleCount(15*70);
+        initializeForTimeframe(sliderWindowConfigs, Timeframe::Min5);
+        m_observerPacks[Timeframe::Min5]->observer.setTotalWorkingCandleCount(20);
+        QObject::connect(&m_observerPacks[Timeframe::Min5]->observer, &PivotObserver::candleClosed, this, &PivotStrategy::processEntry);
 
         if(!isInitialized())
             QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
@@ -42,7 +43,7 @@ PivotStrategy::PivotStrategy(QObject *parent)
 void PivotStrategy::candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data)
 {
     Timeframe::TimeframeEnum timeframe = candleID.timeframe;
-    if(timeframe == Timeframe::Min1 || timeframe == Timeframe::Hour4)
+    if(timeframe == Timeframe::Min5 || timeframe == Timeframe::Hour2)
     {
         if(!m_observerPacks.contains(timeframe))
             return;
@@ -58,14 +59,14 @@ void PivotStrategy::candleHistoryDataReceived(CandleID candleID, QMap<QDateTime,
 QSet<Timeframe::TimeframeEnum> PivotStrategy::requiredCandleSubscriptionTimeframes()
 {
     QSet<Timeframe::TimeframeEnum> timeframes;
-    timeframes.insert(Timeframe::Min1);
-    timeframes.insert(Timeframe::Hour4);
+    timeframes.insert(Timeframe::Min5);
+    timeframes.insert(Timeframe::Hour2);
     return timeframes;
 }
 
 void PivotStrategy::onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPointer<CandleData> newCandleDataReport)
 {
-    if(timeframe == Timeframe::Hour4)
+    if(timeframe == Timeframe::Min5 || timeframe == Timeframe::Hour2)
     {
         auto &observerPackObj = m_observerPacks[timeframe];
         auto &channelObserver = observerPackObj->observer;
@@ -83,20 +84,22 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
     m_lastPrice = price;
     if(price > m_allTimeHigh)
         m_allTimeHigh = price;
-    const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour4]->observer;
-    if(!bigTimeframeObserver.isInitialized())
+    const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour2]->observer;
+    const auto &smallTimeframeObserver = m_observerPacks[Timeframe::Min5]->observer;
+    if(!bigTimeframeObserver.isInitialized() || !smallTimeframeObserver.isInitialized())
         return;
     if(m_hasBoughtAsset)
     {
         if(price > m_thisPlanHigh)
             m_thisPlanHigh = price;
         // entry stop loss
-        if(price < m_stopLossPrice)
+        if(price <= m_stopLossPrice)
         {
             qDebug() << QStringLiteral("----------Selling %1 StopLoss----------").arg(m_pair.toString());
             qDebug() << "price :" << price;
             qDebug() << "m_entryPrice :" << m_entryPrice;
             qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
+            qDebug() << "m_tpPrice :" << m_tpPrice;
             qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
             qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
             activeProfitPlan->pullOut(1);
@@ -104,67 +107,19 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             m_thisPlanHigh = 0;
             return;
         }
-        // // hard moving stop loss
-        // if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_HardStopLossThresholdFromBuyPoint)
-        // {
-        //     qDebug() << QStringLiteral("----------Selling %1 StopMovingHard----------").arg(m_pair.toString());
-        //     qDebug() << "price :" << price;
-        //     qDebug() << "m_entryPrice :" << m_entryPrice;
-        //     qDebug() << "m_HardStopLossThresholdFromBuyPoint :" << m_HardStopLossThresholdFromBuyPoint;
-        //     qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
-        //     qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-        //     activeProfitPlan->pullOut(1);
-        //     m_hasBoughtAsset = false;
-        //     m_thisPlanHigh = 0;
-        //     return;
-        // }
-        // // soft moving stop loss
-        // const auto &lastSmallTimeframeCandles = smallTimeframeCandleHolder.candleData();
-        // auto lastCandle = lastSmallTimeframeCandles.last();
-        // if(price < m_thisPlanHigh && std::abs(price - m_thisPlanHigh)/m_thisPlanHigh > m_stopLossThresholdFromBuyPoint && lastCandle.closePrice < lastCandle.openPrice)
-        // {
-        //     qDebug() << QStringLiteral("----------Selling %1 StopMovingSoft----------").arg(m_pair.toString());
-        //     qDebug() << "price :" << price;
-        //     qDebug() << "m_entryPrice :" << m_entryPrice;
-        //     qDebug() << "m_stopLossThresholdFromBuyPoint :" << m_stopLossThresholdFromBuyPoint;
-        //     qDebug() << "lastCandle.openPrice :" << lastCandle.openPrice;
-        //     qDebug() << "lastCandle.closePrice :" << lastCandle.closePrice;
-        //     qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
-        //     qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-        //     activeProfitPlan->pullOut(1);
-        //     m_hasBoughtAsset = false;
-        //     m_thisPlanHigh = 0;
-        //     return;
-        // }
         // tp
-        if(price > m_entryPrice + 2*m_tpDistanceStep)
+        if(price >= m_tpPrice)
         {
-            qDebug() << QStringLiteral("----------Selling %1 reached Full TP----------").arg(m_pair.toString());
+            qDebug() << QStringLiteral("----------Selling %1 tp----------").arg(m_pair.toString());
             qDebug() << "price :" << price;
             qDebug() << "m_entryPrice :" << m_entryPrice;
-            qDebug() << "m_tpDistanceStep :" << m_tpDistanceStep;
             qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
+            qDebug() << "m_tpPrice :" << m_tpPrice;
             qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
             qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-            qDebug() << "currentTotalInvestmentRate before :" << activeProfitPlan->currentTotalInvestmentRate();
             activeProfitPlan->pullOut(1);
-            qDebug() << "currentTotalInvestmentRate after :" << activeProfitPlan->currentTotalInvestmentRate();
             m_hasBoughtAsset = false;
             m_thisPlanHigh = 0;
-            return;
-        }
-        if(price > m_entryPrice + m_tpDistanceStep && activeProfitPlan->currentTotalInvestmentRate() > 0.7)
-        {
-            qDebug() << QStringLiteral("----------Selling %1 reached Half TP----------").arg(m_pair.toString());
-            qDebug() << "price :" << price;
-            qDebug() << "m_entryPrice :" << m_entryPrice;
-            qDebug() << "m_tpDistanceStep :" << m_tpDistanceStep;
-            qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
-            qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
-            qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
-            qDebug() << "currentTotalInvestmentRate before :" << activeProfitPlan->currentTotalInvestmentRate();
-            activeProfitPlan->pullOut(0.5);
-            qDebug() << "currentTotalInvestmentRate after :" << activeProfitPlan->currentTotalInvestmentRate();
             return;
         }
         // if(!bigTimeframeObserver.hasUpperResistance())
@@ -225,97 +180,99 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
 
 void PivotStrategy::processEntry()
 {
-    const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour4]->observer;
-    const auto &smallTimeframeObserver = m_observerPacks[Timeframe::Min1]->observer;
+    const auto &bigTimeframeObserver = m_observerPacks[Timeframe::Hour2]->observer;
+    const auto &smallTimeframeObserver = m_observerPacks[Timeframe::Min5]->observer;
     if(!bigTimeframeObserver.isInitialized() || !smallTimeframeObserver.isInitialized())
         return;
-    // if(!smallTimeframeCandleHolder.isInitialized())
-    //     return;
     if(!m_hasBoughtAsset)
     {
-        quint32 day1SliderWindow = 18;
-        quint32 hour4SliderWindow = 3;
-        if(!bigTimeframeObserver.hasLowerSupport(day1SliderWindow))
+        quint32 hour2SliderWindowSize = 3;
+        if(!bigTimeframeObserver.hasLowerSupport(hour2SliderWindowSize))
             return;
-        auto checkPosition = [&](quint32 targetSliderWindow) {
-            auto upperResistanceCandle = bigTimeframeObserver.upperResistanceCandle(targetSliderWindow);
-            auto upperResistanceTargetPrice = std::max(upperResistanceCandle.closePrice, upperResistanceCandle.openPrice);
-            auto lowerSupportCandle = bigTimeframeObserver.lowerSupportCandle(targetSliderWindow);
-            auto lowerSupportTargetPrice = std::min(lowerSupportCandle.closePrice, lowerSupportCandle.openPrice);
-            double distanceBetweenLevels = upperResistanceTargetPrice - lowerSupportTargetPrice;
-            if(distanceBetweenLevels < 0)
-                return false;
-            auto currentPrice = smallTimeframeObserver.observerData().last().candleData.closePrice;
-            if(currentPrice < lowerSupportTargetPrice)
-                return false;
-            if(currentPrice > lowerSupportTargetPrice + distanceBetweenLevels/2)
-                return false;
-            return true;
+        const auto &currentCandle = smallTimeframeObserver.observerData().last().candleData;
+        double currentPrice = qFuzzyCompare(m_lastPrice, 0) ? currentCandle.closePrice : m_lastPrice;
+        // must be a green candle
+        if(currentCandle.closePrice < currentCandle.openPrice)
+            return;
+        // must be in the right place
+        auto lowerSupportCandle = bigTimeframeObserver.lowerSupportCandle(hour2SliderWindowSize);
+        auto lowerSupportUpperBound = std::min(lowerSupportCandle.closePrice, lowerSupportCandle.openPrice);
+        auto lowerSupportLowerBound = lowerSupportCandle.lowestPrice;
+        auto checkPosition = [&](double maxPermissibleTradingThreshold) {
+            double minPermissibleTradingThreshold = (lowerSupportUpperBound+lowerSupportLowerBound)/2;
+            if(currentCandle.lowestPrice < minPermissibleTradingThreshold && currentCandle.highestPrice > maxPermissibleTradingThreshold
+                || currentCandle.lowestPrice < maxPermissibleTradingThreshold && currentCandle.lowestPrice > minPermissibleTradingThreshold
+                || currentCandle.highestPrice < maxPermissibleTradingThreshold && currentCandle.highestPrice > minPermissibleTradingThreshold)
+                return true;
+            return false;
         };
-        if(bigTimeframeObserver.hasUpperResistance(day1SliderWindow))
+        if(bigTimeframeObserver.hasUpperResistance(hour2SliderWindowSize))
         {
-            if(!checkPosition(day1SliderWindow))
+            auto upperResistanceCandle = bigTimeframeObserver.upperResistanceCandle(hour2SliderWindowSize);
+            auto upperResistanceLowerBound = std::max(upperResistanceCandle.closePrice, upperResistanceCandle.openPrice);
+            double distanceBetweenLevels = upperResistanceLowerBound - lowerSupportUpperBound;
+            if(distanceBetweenLevels < 0)
+                return;
+            // if trading opportunity passed, leave with regret
+            if(currentPrice > lowerSupportUpperBound + distanceBetweenLevels/2)
+                return;
+            double maxPermissibleTradingThreshold = lowerSupportUpperBound+0.1*distanceBetweenLevels;
+            if(!checkPosition(maxPermissibleTradingThreshold))
                 return;
         }
         else
         {
-            if(bigTimeframeObserver.hasUpperResistance(hour4SliderWindow))
-            {
-                if(!checkPosition(hour4SliderWindow))
-                    return;
-            }
+            double maxPermissibleTradingThreshold = (1.005)*lowerSupportUpperBound;
+            if(!checkPosition(maxPermissibleTradingThreshold))
+                return;
         }
-        quint32 min15SliderWindow = 45;
-        if(!smallTimeframeObserver.isTrendRising(min15SliderWindow))
+        // must have a good body
+        double currentCandleHeight = currentCandle.highestPrice - currentCandle.lowestPrice;
+        double currentCandleBodyToTotalRatio = (currentCandle.closePrice - currentCandle.openPrice)/currentCandleHeight;
+        if(currentCandleBodyToTotalRatio < 0.5)
             return;
-
-
-        if(!bigTimeframeObserver.hasLowerSupport())
-            return;
-        const auto &lowerSupportMiddlePricePoint = bigTimeframeObserver.lowerSupportCandle();
-        const auto &lastSmallTimeframeCandles = smallTimeframeCandleHolder.candleData();
-        const auto &lastCandle = lastSmallTimeframeCandles.last();
-        // must be a green candle
-        if(lastCandle.closePrice < lastCandle.openPrice)
-            return;
-        // must be in the right place
-        if(!bigTimeframeObserver.isInsideSupportLevel(lastCandle))
-            return;
-        // must be good
-        double maxCandleHeightInPrevious = 0;
-        double lowestCandlePoint = lastSmallTimeframeCandles.first().lowestPrice;
-        for(auto i = lastSmallTimeframeCandles.cbegin(), end = std::prev(lastSmallTimeframeCandles.cend(), 1); i != end; ++i)
+        double lowestCandleShadow {-1};
+        for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
         {
-            const auto &candleOpenTime = i.key();
-            const auto &candleData = i.value();
-            maxCandleHeightInPrevious = std::max(maxCandleHeightInPrevious, candleData.highestPrice - candleData.lowestPrice);
-            lowestCandlePoint = std::min(lowestCandlePoint, candleData.lowestPrice);
+            const auto &candleTime = i.key();
+            const auto &candleData = i.value().candleData;
+            if(lowestCandleShadow < 0)
+                lowestCandleShadow = candleData.lowestPrice;
+            else
+                lowestCandleShadow = std::min(lowestCandleShadow, candleData.lowestPrice);
         }
-        double lastCandleHeight = lastCandle.highestPrice - lastCandle.lowestPrice;
-        double lastCandleBodyToTotalRatio = (lastCandle.closePrice - lastCandle.openPrice)/lastCandleHeight;
-        if(lastCandleHeight < 0.7*maxCandleHeightInPrevious || lastCandleBodyToTotalRatio < 0.5)
+        if(lowestCandleShadow < 0)
             return;
-        if(qFuzzyCompare(m_lastPrice, 0))
-            m_entryPrice = lastCandle.closePrice;
-        else
-            m_entryPrice = m_lastPrice;
-        m_stopLossPrice = lowestCandlePoint - std::max(0.01*lastCandle.lowestPrice);
-        m_tpDistanceStep = m_entryPrice - m_stopLossPrice;
-        if(m_tpDistanceStep <= 0)
+        m_entryPrice = currentPrice;
+        // prevent idiotic stoploss amount
+        m_stopLossPrice = std::max(lowestCandleShadow, m_entryPrice*0.95);
+        // tp amount must be good
+        m_tpPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1.5;
+        if(m_tpPrice < 0.004)
             return;
-        if(qFuzzyCompare(m_tpDistanceStep, 0))
-        {
-            return;
-        }
+        qDebug() << currentCandle.candleOpenTime;
         qDebug() << QStringLiteral("----------Buying %1 1----------").arg(m_pair.toString());
-        qDebug() << "lowerSupportMiddlePricePoint :" << lowerSupportMiddlePricePoint;
-        qDebug() << "lastCandle.openPrice :" << lastCandle.openPrice;
-        qDebug() << "lastCandle.closePrice :" << lastCandle.closePrice;
-        qDebug() << "lastCandle.highestPrice :" << lastCandle.highestPrice;
-        qDebug() << "lastCandle.lowestPrice :" << lastCandle.lowestPrice;
-        qDebug() << "maxCandleHeightInPrevious :" << maxCandleHeightInPrevious;
-        qDebug() << "lastCandleHeight :" << lastCandleHeight;
-        qDebug() << "lastCandleBodyToTotalRatio :" << lastCandleBodyToTotalRatio;
+        if(bigTimeframeObserver.hasUpperResistance(hour2SliderWindowSize))
+        {
+            qDebug() << "Has Upper Resistance";
+            auto upperResistanceCandle = bigTimeframeObserver.upperResistanceCandle(hour2SliderWindowSize);
+            qDebug() << "upperResistanceCandleTime :" << upperResistanceCandle.candleOpenTime;
+            qDebug() << "upperResistanceLowerBound :" << std::max(upperResistanceCandle.closePrice, upperResistanceCandle.openPrice);
+        }
+        else
+            qDebug() << "No Upper Resistance";
+        qDebug() << "lowerSupportCandleTime :" << lowerSupportCandle.candleOpenTime;
+        qDebug() << "lowerSupportUpperBound :" << lowerSupportUpperBound;
+        qDebug() << "lowerSupportLowerBound :" << lowerSupportLowerBound;
+        qDebug() << "lastCandle.openPrice :" << currentCandle.openPrice;
+        qDebug() << "lastCandle.closePrice :" << currentCandle.closePrice;
+        qDebug() << "lastCandle.highestPrice :" << currentCandle.highestPrice;
+        qDebug() << "lastCandle.lowestPrice :" << currentCandle.lowestPrice;
+        qDebug() << "m_entryPrice :" << m_entryPrice;
+        qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
+        qDebug() << "m_tpPrice :" << m_tpPrice;
+        qDebug() << "lastCandleHeight :" << currentCandleHeight;
+        qDebug() << "lastCandleBodyToTotalRatio :" << currentCandleBodyToTotalRatio;
         activeProfitPlan->invest(1);
         m_hasBoughtAsset = true;
     }

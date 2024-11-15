@@ -59,6 +59,7 @@ signals:
     void initialized();
     void requestCandleData(QDateTime start, QDateTime end);
     void resistanceBroke(quint32 sliderWindowSize);
+    void candleClosed(QDateTime candleOpenTime, CandleData candleData);
 
 private slots:
     void requestMissingCandleData();

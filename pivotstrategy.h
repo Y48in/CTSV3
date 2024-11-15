@@ -39,7 +39,7 @@ private:
     bool m_hasBoughtAsset {false};
     double m_entryPrice;
     double m_stopLossPrice;
-    double m_tpDistanceStep;
+    double m_tpPrice;
     double m_takeProfitPrice;
     double m_minLevelDistanceToATH {0.01};
     // CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};

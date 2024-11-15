@@ -61,27 +61,33 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
         lastOpenCandleValid = false;
         dataFetchTimer.stop();
         setIsInitialized(true);
-        // for(auto i = resistanceLevels.cbegin(), end = resistanceLevels.cend(); i != end; ++i)
+        // for(auto i = sliders.begin(), end = sliders.end(); i != end; ++i)
         // {
-        //     const auto &priceLevel = i.key();
-        //     const auto &details = i.value();
-        //     qDebug() << "resistance level at:" << priceLevel;
-        //     qDebug() << "last trigger time:" << details.lastCandleTime;
-        //     qDebug() << "Other times:";
-        //     for(const auto &triggerTime : std::as_const(details.correspondingCandleTimes))
-        //         if(triggerTime != details.lastCandleTime)
-        //             qDebug() << triggerTime;
-        // }
-        // for(auto i = supportLevels.cbegin(), end = supportLevels.cend(); i != end; ++i)
-        // {
-        //     const auto &priceLevel = i.key();
-        //     const auto &details = i.value();
-        //     qDebug() << "support level at:" << priceLevel;
-        //     qDebug() << "last trigger time:" << details.lastCandleTime;
-        //     qDebug() << "Other times:";
-        //     for(const auto &triggerTime : std::as_const(details.correspondingCandleTimes))
-        //         if(triggerTime != details.lastCandleTime)
-        //             qDebug() << triggerTime;
+        //     const auto &sliderWindowSize = i.key();
+        //     auto &sliderData = *i.value();
+        //     qDebug() << "For sliding window size " << sliderWindowSize;
+        //     for(auto i = sliderData.resistanceLevels.cbegin(), end = sliderData.resistanceLevels.cend(); i != end; ++i)
+        //     {
+        //         const auto &priceLevel = i.key();
+        //         const auto &details = i.value();
+        //         qDebug() << "resistance level at:" << priceLevel;
+        //         qDebug() << "last trigger time:" << details.lastCandleTime;
+        //         qDebug() << "Other times:";
+        //         for(const auto &triggerTime : std::as_const(details.correspondingCandleTimes))
+        //             if(triggerTime != details.lastCandleTime)
+        //                 qDebug() << triggerTime;
+        //     }
+        //     for(auto i = sliderData.supportLevels.cbegin(), end = sliderData.supportLevels.cend(); i != end; ++i)
+        //     {
+        //         const auto &priceLevel = i.key();
+        //         const auto &details = i.value();
+        //         qDebug() << "support level at:" << priceLevel;
+        //         qDebug() << "last trigger time:" << details.lastCandleTime;
+        //         qDebug() << "Other times:";
+        //         for(const auto &triggerTime : std::as_const(details.correspondingCandleTimes))
+        //             if(triggerTime != details.lastCandleTime)
+        //                 qDebug() << triggerTime;
+        //     }
         // }
     }
     else
@@ -256,6 +262,8 @@ void PivotObserver::processLastCandleData()
                 auto &newLevelHashEntryRef = levelsHash[levelLastPrice];
                 // TODO: do not grow set indefinitely
                 newLevelHashEntryRef.correspondingCandleTimes.unite(it->correspondingCandleTimes);
+                while(newLevelHashEntryRef.correspondingCandleTimes.size() > 9)
+                    newLevelHashEntryRef.correspondingCandleTimes.erase(newLevelHashEntryRef.correspondingCandleTimes.cbegin());
                 newLevelHashEntryRef.isSupport = isSupport;
                 newLevelHashEntryRef.lastCandle = lastCandle;
                 newLevelHashEntryRef.lastCandleTime = levelLastTriggerTime;
@@ -395,6 +403,7 @@ void PivotObserver::processLastCandleData()
             }
         };
     }
+    emit candleClosed(m_observerData.lastKey(), m_observerData.last().candleData);
 }
 
 CandleData PivotObserver::lastOpenCandleData() const
