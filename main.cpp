@@ -332,7 +332,7 @@ int main(int argc, char *argv[])
     const auto &spotBalanceManager = brokerAccount->spotBalanceManager();
     spotBalanceManager->setUseGlobalLimit(true);
     QHash<BalanceLimitType::BalanceLimitTypeEnum, double> globalLimit;
-    globalLimit.insert(BalanceLimitType::FractionOfTotalAssets, 0.2);
+    globalLimit.insert(BalanceLimitType::FractionOfTotalAssets, 0.5);
     spotBalanceManager->setGlobalLimit(globalLimit);
 
     // QVector<double> prices = {81, 93, 98, 89, 88}; // Example data
