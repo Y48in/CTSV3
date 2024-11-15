@@ -70,7 +70,9 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
         //     {
         //         const auto &priceLevel = i.key();
         //         const auto &details = i.value();
-        //         qDebug() << "resistance level at:" << priceLevel;
+        //         qDebug() << "resistance level:" << priceLevel;
+        //         qDebug() << "resistance upper:" << details.lastCandle.highestPrice;
+        //         qDebug() << "resistance lower:" << std::max(details.lastCandle.closePrice, details.lastCandle.openPrice);
         //         qDebug() << "last trigger time:" << details.lastCandleTime;
         //         qDebug() << "Other times:";
         //         for(const auto &triggerTime : std::as_const(details.correspondingCandleTimes))
@@ -81,7 +83,9 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
         //     {
         //         const auto &priceLevel = i.key();
         //         const auto &details = i.value();
-        //         qDebug() << "support level at:" << priceLevel;
+        //         qDebug() << "support level:" << priceLevel;
+        //         qDebug() << "support upper:" << std::min(details.lastCandle.closePrice, details.lastCandle.openPrice);;
+        //         qDebug() << "support lower:" << details.lastCandle.lowestPrice;
         //         qDebug() << "last trigger time:" << details.lastCandleTime;
         //         qDebug() << "Other times:";
         //         for(const auto &triggerTime : std::as_const(details.correspondingCandleTimes))
