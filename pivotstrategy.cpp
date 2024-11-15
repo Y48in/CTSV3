@@ -200,10 +200,14 @@ void PivotStrategy::processEntry()
         auto lowerSupportLowerBound = lowerSupportCandle.lowestPrice;
         auto checkPosition = [&](double maxPermissibleTradingThreshold) {
             double minPermissibleTradingThreshold = (lowerSupportUpperBound+lowerSupportLowerBound)/2;
-            if(currentCandle.lowestPrice < minPermissibleTradingThreshold && currentCandle.highestPrice > maxPermissibleTradingThreshold
-                || currentCandle.lowestPrice < maxPermissibleTradingThreshold && currentCandle.lowestPrice > minPermissibleTradingThreshold
-                || currentCandle.highestPrice < maxPermissibleTradingThreshold && currentCandle.highestPrice > minPermissibleTradingThreshold)
-                return true;
+            for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
+            {
+                const auto &targetCandle = i->candleData;
+                if(targetCandle.lowestPrice < minPermissibleTradingThreshold && targetCandle.highestPrice > maxPermissibleTradingThreshold
+                    || targetCandle.lowestPrice < maxPermissibleTradingThreshold && targetCandle.lowestPrice > minPermissibleTradingThreshold
+                    || targetCandle.highestPrice < maxPermissibleTradingThreshold && targetCandle.highestPrice > minPermissibleTradingThreshold)
+                    return true;
+            }
             return false;
         };
         if(bigTimeframeObserver.hasUpperResistance(hour2SliderWindowSize))
@@ -216,20 +220,20 @@ void PivotStrategy::processEntry()
             // if trading opportunity passed, leave with regret
             if(currentPrice > lowerSupportUpperBound + distanceBetweenLevels/2)
                 return;
-            double maxPermissibleTradingThreshold = lowerSupportUpperBound+0.1*distanceBetweenLevels;
+            double maxPermissibleTradingThreshold = lowerSupportUpperBound/*+0.1*distanceBetweenLevels*/;
             if(!checkPosition(maxPermissibleTradingThreshold))
                 return;
         }
         else
         {
-            double maxPermissibleTradingThreshold = (1.005)*lowerSupportUpperBound;
+            double maxPermissibleTradingThreshold = /*(1.005)**/lowerSupportUpperBound;
             if(!checkPosition(maxPermissibleTradingThreshold))
                 return;
         }
         // must have a good body
         double currentCandleHeight = currentCandle.highestPrice - currentCandle.lowestPrice;
         double currentCandleBodyToTotalRatio = (currentCandle.closePrice - currentCandle.openPrice)/currentCandleHeight;
-        if(currentCandleBodyToTotalRatio < 0.5)
+        if(currentCandleBodyToTotalRatio < 0.8)
             return;
         double lowestCandleShadow {-1};
         for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
@@ -245,10 +249,10 @@ void PivotStrategy::processEntry()
             return;
         m_entryPrice = currentPrice;
         // prevent idiotic stoploss amount
-        m_stopLossPrice = std::max(lowestCandleShadow, m_entryPrice*0.99);
+        m_stopLossPrice = std::max((1-0.0025)*lowestCandleShadow, m_entryPrice*(1-0.01));
         // tp amount must be good
-        m_tpPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1.5;
-        if(m_tpPrice < 0.004)
+        m_tpPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1;
+        if(std::abs(m_tpPrice-m_entryPrice)/m_entryPrice < 0.004)
             return;
         qDebug() << currentCandle.candleOpenTime;
         qDebug() << QStringLiteral("----------Buying %1 1----------").arg(m_pair.toString());
