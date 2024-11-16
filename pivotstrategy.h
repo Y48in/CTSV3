@@ -45,7 +45,7 @@ private:
     // CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};
     double m_lastPrice {0};
     Timeframe::TimeframeEnum m_bigTimeframe {Timeframe::Hour1};
-    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min3};
+    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min5};
 };
 
 #endif // PIVOTSTRATEGY_H
