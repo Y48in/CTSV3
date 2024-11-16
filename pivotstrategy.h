@@ -44,6 +44,8 @@ private:
     double m_minLevelDistanceToATH {0.01};
     // CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};
     double m_lastPrice {0};
+    Timeframe::TimeframeEnum m_bigTimeframe {Timeframe::Hour1};
+    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min3};
 };
 
 #endif // PIVOTSTRATEGY_H
