@@ -245,7 +245,7 @@ QList<double> ChannelObserver::calculateEMA(const QList<double> &candlePricePoin
     }
     if(outNBElement < emaWorkingPointCount)
     {
-        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("In EMA calculation at TA_EMA function, outNBElement size of %1 is less than the expected %2").arg(outNBElement).arg(m_emaWorkingPointCount));
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("In EMA calculation at TA_EMA function, outNBElement size of %1 is less than the expected %2").arg(outNBElement).arg(emaWorkingPointCount));
         return QList<double>();
     }
     m_allEMAData[emaSmoothingPointCount] = outReal.sliced(0, outNBElement);

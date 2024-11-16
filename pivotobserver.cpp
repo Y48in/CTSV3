@@ -1,4 +1,5 @@
 #include "pivotobserver.h"
+#include <ta_libc.h>
 
 PivotObserver::PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe, QObject *parent)
     : QObject{parent}
@@ -19,6 +20,28 @@ PivotObserver::PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWin
         slider->m_identicalLevelsComparisonThreshold = sliderConfig.identicalLevelsComparisonThreshold;
         sliders.insert(windowSize, slider);
     }
+}
+
+QSet<quint32> PivotObserver::requiredEMAs() const
+{
+    return m_requiredEMAs;
+}
+
+void PivotObserver::setRequiredEMAs(const QSet<quint32> &newRequiredEMAs)
+{
+    m_requiredEMAs = newRequiredEMAs;
+}
+
+QHash<quint32, QList<double> > PivotObserver::allEMAData() const
+{
+    return m_allEMAData;
+}
+
+QList<double> PivotObserver::getEMAData(quint32 smoothingRange) const
+{
+    if(!m_allEMAData.contains(smoothingRange))
+        return QList<double>();
+    return m_allEMAData[smoothingRange];
 }
 
 void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
@@ -230,6 +253,9 @@ const QMap<QDateTime, PivotObserver::ObserverData> & PivotObserver::observerData
 
 void PivotObserver::processLastCandleData()
 {
+    while(m_candlePricePoints.size() >= m_totalWorkingCandleCount)
+        m_candlePricePoints.erase(std::prev(m_candlePricePoints.cend(), 1));
+    m_candlePricePoints.append(m_observerData.last().candleData.closePrice);
     for(auto i = sliders.begin(), end = sliders.end(); i != end; ++i)
     {
         const auto &sliderWindowSize = i.key();
@@ -407,6 +433,12 @@ void PivotObserver::processLastCandleData()
             }
         };
     }
+    for(const auto &smoothingRange : std::as_const(m_requiredEMAs))
+    {
+        if(m_candlePricePoints.size() < smoothingRange)
+            continue;
+        calculateEMA(m_candlePricePoints, smoothingRange, 1);
+    }
     emit candleClosed(m_observerData.lastKey(), m_observerData.last().candleData);
 }
 
@@ -434,6 +466,37 @@ void PivotObserver::removeFirstEntry()
         removeLevel(sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash);
     }
     m_observerData.erase(m_observerData.cbegin());
+}
+
+QList<double> PivotObserver::calculateEMA(const QList<double> &candlePricePoints, quint32 emaSmoothingPointCount, quint32 emaWorkingPointCount)
+{
+    if(candlePricePoints.size() < emaSmoothingPointCount-1 + emaWorkingPointCount)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("In EMA calculation candlePricePoints of size %1 is less than the required minimum %2 (emaSmoothingPointCount=%3, emaWorkingPointCount=%4)").arg(candlePricePoints.size()).arg(emaSmoothingPointCount-1 + emaWorkingPointCount).arg(emaSmoothingPointCount).arg(emaWorkingPointCount));
+        return QList<double>();
+    }
+    QList<double> outReal;
+    outReal.resize(candlePricePoints.size());
+    int outBegIdx, outNBElement;
+    auto retCode = TA_EMA(0,
+                          candlePricePoints.size() - 1,
+                          candlePricePoints.constData(),
+                          static_cast<int>(emaSmoothingPointCount),
+                          &outBegIdx,
+                          &outNBElement,
+                          outReal.data());
+    if(retCode != TA_SUCCESS)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Failed EMA calculation at TA_EMA function with retCode %1").arg(retCode));
+        return QList<double>();
+    }
+    if(outNBElement < emaWorkingPointCount)
+    {
+        recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("In EMA calculation at TA_EMA function, outNBElement size of %1 is less than the expected %2").arg(outNBElement).arg(emaWorkingPointCount));
+        return QList<double>();
+    }
+    m_allEMAData[emaSmoothingPointCount] = outReal.sliced(0, outNBElement);
+    return m_allEMAData[emaSmoothingPointCount];
 }
 
 double PivotObserver::allTimeHighInProbedCandles() const

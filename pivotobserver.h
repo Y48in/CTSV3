@@ -29,6 +29,12 @@ public:
     };
     explicit PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe, QObject *parent = nullptr);
 
+    QSet<quint32> requiredEMAs() const;
+    void setRequiredEMAs(const QSet<quint32> &newRequiredEMAs);
+
+    QHash<quint32, QList<double> > allEMAData() const;
+    QList<double> getEMAData(quint32 smoothingRange) const;
+
     void setCandleData(QMap<QDateTime, CandleData> data);
     bool addNewCandle(const QDateTime &candleOpenTime, const CandleData &candleData);
 
@@ -166,6 +172,11 @@ private:
     QHash<quint32, QSharedPointer<SliderProcessor> > sliders;
     inline void removeFirstEntry();
     double m_allTimeHighInProbedCandles {0};
+
+    QList<double> m_candlePricePoints;
+    QSet<quint32> m_requiredEMAs;
+    QHash<quint32, QList<double> > m_allEMAData;
+    QList<double> calculateEMA(const QList<double> &candlePricePoints, quint32 emaSmoothingPointCount, quint32 emaWorkingPointCount);
 };
 
 #endif // PIVOTOBSERVER_H

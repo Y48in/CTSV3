@@ -27,7 +27,8 @@ PivotStrategy::PivotStrategy(QObject *parent)
         // // sliderWindowConfigs[15].identicalLevelsComparisonThreshold = 0.002;
         sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.002;
         initializeForTimeframe(sliderWindowConfigs, m_smallTimeframe);
-        m_observerPacks[m_smallTimeframe]->observer.setTotalWorkingCandleCount(20);
+        m_observerPacks[m_smallTimeframe]->observer.setTotalWorkingCandleCount(50);
+        m_observerPacks[m_smallTimeframe]->observer.setRequiredEMAs(QSet<quint32>() << 50);
         QObject::connect(&m_observerPacks[m_smallTimeframe]->observer, &PivotObserver::candleClosed, this, &PivotStrategy::processEntry);
 
         if(!isInitialized())
@@ -108,13 +109,38 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             return;
         }
         // tp
-        if(price >= m_tpPrice)
+        if(price >= m_tp70PercentPrice && activeProfitPlan->currentTotalInvestmentRate() > 0.71)
         {
-            qDebug() << QStringLiteral("----------Selling %1 tp----------").arg(m_pair.toString());
+            qDebug() << QStringLiteral("----------Selling %1 tp 70%----------").arg(m_pair.toString());
             qDebug() << "price :" << price;
             qDebug() << "m_entryPrice :" << m_entryPrice;
             qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
             qDebug() << "m_tpPrice :" << m_tpPrice;
+            qDebug() << "m_tp70PercentPrice :" << m_tp70PercentPrice;
+            qDebug() << "m_sellAllAt70Percent :" << m_sellAllAt70Percent;
+            qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
+            qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+            if(m_sellAllAt70Percent)
+            {
+                activeProfitPlan->pullOut(1);
+                m_hasBoughtAsset = false;
+                m_thisPlanHigh = 0;
+                return;
+            }
+            else
+            {
+                activeProfitPlan->pullOut(0.7);
+            }
+        }
+        if(price >= m_tpPrice)
+        {
+            qDebug() << QStringLiteral("----------Selling %1 tp 100%----------").arg(m_pair.toString());
+            qDebug() << "price :" << price;
+            qDebug() << "m_entryPrice :" << m_entryPrice;
+            qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
+            qDebug() << "m_tpPrice :" << m_tpPrice;
+            qDebug() << "m_tp70PercentPrice :" << m_tp70PercentPrice;
+            qDebug() << "m_sellAllAt70Percent :" << m_sellAllAt70Percent;
             qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
             qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
             activeProfitPlan->pullOut(1);
@@ -199,8 +225,8 @@ void PivotStrategy::processEntry()
         auto lowerSupportUpperBound = std::min(lowerSupportCandle.closePrice, lowerSupportCandle.openPrice);
         auto lowerSupportLowerBound = lowerSupportCandle.lowestPrice;
         auto checkPosition = [&](double maxPermissibleTradingThreshold) {
-            double minPermissibleTradingThreshold = (lowerSupportUpperBound+lowerSupportLowerBound)/2;
-            for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
+            double minPermissibleTradingThreshold = lowerSupportLowerBound;
+            for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 3); i != end; --i)
             {
                 const auto &targetCandle = i->candleData;
                 if(targetCandle.lowestPrice < minPermissibleTradingThreshold && targetCandle.highestPrice > maxPermissibleTradingThreshold
@@ -233,10 +259,11 @@ void PivotStrategy::processEntry()
         // must have a good body
         double currentCandleHeight = currentCandle.highestPrice - currentCandle.lowestPrice;
         double currentCandleBodyToTotalRatio = (currentCandle.closePrice - currentCandle.openPrice)/currentCandleHeight;
-        if(currentCandleBodyToTotalRatio < 0.8)
+        if((currentCandleBodyToTotalRatio < 0.5 || currentCandleHeight/currentCandle.closePrice < 0.0035)
+            && currentCandleHeight/currentCandle.closePrice < 0.006)
             return;
         double lowestCandleShadow {-1};
-        for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
+        for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 3); i != end; --i)
         {
             const auto &candleTime = i.key();
             const auto &candleData = i.value().candleData;
@@ -249,11 +276,28 @@ void PivotStrategy::processEntry()
             return;
         m_entryPrice = currentPrice;
         // prevent idiotic stoploss amount
-        m_stopLossPrice = std::max((1-0.001)*lowestCandleShadow, m_entryPrice*(1-0.01));
+        m_stopLossPrice = std::max(lowestCandleShadow, m_entryPrice*(1-0.01));
         // tp amount must be good
         m_tpPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1;
-        if(std::abs(m_tpPrice-m_entryPrice)/m_entryPrice < 0.004)
+        m_tp70PercentPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1*0.7;
+        if(std::abs(m_tpPrice-m_entryPrice)/m_entryPrice < 0.005)
             return;
+        // if full tp is near EMA50 of small timeframe, set sell at 70% of tp
+        const auto &smallTimeframeEMA50Data = smallTimeframeObserver.getEMAData(50);
+        const auto &currentEMA50Price = smallTimeframeEMA50Data.last();
+        if(m_entryPrice < currentEMA50Price)
+        {
+            auto tp70PercentDistanceToEMA50 = std::abs(m_tp70PercentPrice-currentEMA50Price)/currentEMA50Price;
+            if(tp70PercentDistanceToEMA50 > (1-0.003)*currentEMA50Price)
+                return;
+            auto tp100PercentDistanceToEMA50 = std::abs(m_tpPrice-currentEMA50Price)/currentEMA50Price;
+            if(tp100PercentDistanceToEMA50 > (1-0.003)*currentEMA50Price)
+                m_sellAllAt70Percent = true;
+            else
+                m_sellAllAt70Percent = false;
+        }
+        else
+            m_sellAllAt70Percent = false;
         qDebug() << currentCandle.candleOpenTime;
         qDebug() << QStringLiteral("----------Buying %1 1----------").arg(m_pair.toString());
         if(bigTimeframeObserver.hasUpperResistance(bigTimeframeSliderWindowSize))
@@ -275,6 +319,8 @@ void PivotStrategy::processEntry()
         qDebug() << "m_entryPrice :" << m_entryPrice;
         qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
         qDebug() << "m_tpPrice :" << m_tpPrice;
+        qDebug() << "m_tp70PercentPrice :" << m_tp70PercentPrice;
+        qDebug() << "m_sellAllAt70Percent :" << m_sellAllAt70Percent;
         qDebug() << "lastCandleHeight :" << currentCandleHeight;
         qDebug() << "lastCandleBodyToTotalRatio :" << currentCandleBodyToTotalRatio;
         activeProfitPlan->invest(1);
