@@ -216,6 +216,8 @@ void PivotStrategy::processEntry()
         return;
     if(!m_hasBoughtAsset)
     {
+        if(m_restNextCandle)
+            return;
         quint32 bigTimeframeSliderWindowSize = 3;
         if(!bigTimeframeObserver.hasLowerSupport(bigTimeframeSliderWindowSize))
             return;
