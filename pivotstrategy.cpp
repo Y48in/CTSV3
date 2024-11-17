@@ -254,9 +254,9 @@ void PivotStrategy::processEntry()
         }
         // must have a good body
         double currentCandleHeight = currentCandle.highestPrice - currentCandle.lowestPrice;
-        // double currentCandleBodyToTotalRatio = (currentCandle.closePrice - currentCandle.openPrice)/currentCandleHeight;
-        if(/*(currentCandleBodyToTotalRatio < 0.5 || currentCandleHeight/currentCandle.closePrice < 0.0035)
-            && */currentCandleHeight/currentCandle.closePrice < 0.003)
+        double currentCandleBodyToTotalRatio = (currentCandle.closePrice - currentCandle.openPrice)/currentCandleHeight;
+        if((currentCandleBodyToTotalRatio < 0.5 || currentCandleHeight/currentCandle.closePrice < 0.003)
+            && currentCandleHeight/currentCandle.closePrice < 0.006)
             return;
         double lowestCandleShadow {-1};
         for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 3); i != end; --i)
@@ -283,17 +283,10 @@ void PivotStrategy::processEntry()
         // const auto &currentEMA50Price = smallTimeframeEMA50Data.last();
         // if(m_entryPrice < currentEMA50Price)
         // {
-        //     auto tp70PercentDistanceToEMA50 = std::abs(m_tp70PercentPrice-currentEMA50Price)/currentEMA50Price;
-        //     if(tp70PercentDistanceToEMA50 > (1-0.003)*currentEMA50Price)
-        //         return;
         //     auto tp100PercentDistanceToEMA50 = std::abs(m_tpPrice-currentEMA50Price)/currentEMA50Price;
-        //     if(tp100PercentDistanceToEMA50 > (1-0.003)*currentEMA50Price)
-        //         m_sellAllAt70Percent = true;
-        //     else
-        //         m_sellAllAt70Percent = false;
+        //     if(tp100PercentDistanceToEMA50 > /*(1-0.003)**/currentEMA50Price)
+        //         return;
         // }
-        // else
-        //     m_sellAllAt70Percent = false;
         qDebug() << currentCandle.candleOpenTime;
         qDebug() << QStringLiteral("----------Buying %1 1----------").arg(m_pair.toString());
         if(bigTimeframeObserver.hasUpperResistance(bigTimeframeSliderWindowSize))
