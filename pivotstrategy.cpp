@@ -29,7 +29,14 @@ PivotStrategy::PivotStrategy(QObject *parent)
         initializeForTimeframe(sliderWindowConfigs, m_smallTimeframe);
         m_observerPacks[m_smallTimeframe]->observer.setTotalWorkingCandleCount(50);
         // m_observerPacks[m_smallTimeframe]->observer.setRequiredEMAs(QSet<quint32>() << 50);
-        QObject::connect(&m_observerPacks[m_smallTimeframe]->observer, &PivotObserver::candleClosed, this, &PivotStrategy::processEntry);
+        QObject::connect(&m_observerPacks[m_smallTimeframe]->observer, &PivotObserver::candleClosed, this, [=, this]() {
+            if(m_restNextCandle)
+            {
+                m_restNextCandle = false;
+                return;
+            }
+            processEntry();
+        });
 
         if(!isInitialized())
             QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
@@ -142,6 +149,7 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             activeProfitPlan->pullOut(1);
             m_hasBoughtAsset = false;
             m_thisPlanHigh = 0;
+            m_restNextCandle = true;
             return;
         }
         // if(!bigTimeframeObserver.hasUpperResistance())
