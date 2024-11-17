@@ -408,7 +408,7 @@ void PivotObserver::processLastCandleData()
         while(nextHigherSupportIterator != sliderData.supportLevels.end())
         {
             ++(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide);
-            if(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide >= 1)
+            if(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide >= 3)
             {
                 transferLevel(sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, nextHigherSupportIterator, sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, nextHigherSupportIterator->isSupport);
                 nextHigherSupportIterator = sliderData.supportLevels.upperBound(newCandleClosePrice);
@@ -423,7 +423,7 @@ void PivotObserver::processLastCandleData()
             if(nextLowerResistanceIterator->lastCandle.highestPrice < newCandleClosePrice)
             {
                 ++(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide);
-                if(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide >= 1)
+                if(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide >= 3)
                 {
                     transferLevel(sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, nextLowerResistanceIterator, sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, nextLowerResistanceIterator->isSupport);
                     emit resistanceBroke(sliderWindowSize);

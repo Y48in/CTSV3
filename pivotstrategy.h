@@ -41,7 +41,6 @@ private:
     double m_stopLossPrice;
     double m_tpPrice;
     double m_minLevelDistanceToATH {0.01};
-    bool m_restNextCandle {false};
     // CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};
     double m_lastPrice {0};
     Timeframe::TimeframeEnum m_bigTimeframe {Timeframe::Hour2};
