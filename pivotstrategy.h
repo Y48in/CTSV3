@@ -40,8 +40,8 @@ private:
     double m_entryPrice;
     double m_stopLossPrice;
     double m_tpPrice;
-    double m_tp70PercentPrice;
-    bool m_sellAllAt70Percent {false};
+    // double m_tp70PercentPrice;
+    // bool m_sellAllAt70Percent {false};
     double m_minLevelDistanceToATH {0.01};
     // CandleHolder smallTimeframeCandleHolder {Timeframe::Min5};
     double m_lastPrice {0};
