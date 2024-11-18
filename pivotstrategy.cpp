@@ -18,7 +18,7 @@ PivotStrategy::PivotStrategy(QObject *parent)
 
         QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs;
         // sliderWindowConfigs[18].identicalLevelsComparisonThreshold = 0.02;
-        sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.01;
+        sliderWindowConfigs[5].identicalLevelsComparisonThreshold = 0.01;
         initializeForTimeframe(sliderWindowConfigs, m_bigTimeframe);
         m_observerPacks[m_bigTimeframe]->observer.setTotalWorkingCandleCount(1000);
         QObject::connect(&m_observerPacks[m_bigTimeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
