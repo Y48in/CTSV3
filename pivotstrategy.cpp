@@ -18,7 +18,7 @@ PivotStrategy::PivotStrategy(QObject *parent)
 
         QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs;
         // sliderWindowConfigs[18].identicalLevelsComparisonThreshold = 0.02;
-        sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.04;
+        sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.01;
         initializeForTimeframe(sliderWindowConfigs, m_bigTimeframe);
         m_observerPacks[m_bigTimeframe]->observer.setTotalWorkingCandleCount(1000);
         QObject::connect(&m_observerPacks[m_bigTimeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
@@ -293,12 +293,12 @@ void PivotStrategy::processEntry()
         if(lowestCandleShadow < 0)
             return;
         m_entryPrice = currentPrice;
-        m_stopLossPrice = lowestCandleShadow;
+        m_stopLossPrice = lowerSupportLowerBound*(1-0.002);
         // // prevent idiotic stoploss amount
         // m_stopLossPrice = std::max(lowestCandleShadow, m_entryPrice*(1-0.01));
-        m_tpPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1;
+        m_tpPrice = m_entryPrice + (m_entryPrice - lowestCandleShadow)*1;
         // get at least a minimum tp amount
-        if(std::abs(m_tpPrice-m_entryPrice)/m_entryPrice < 0.007)
+        if(std::abs(m_tpPrice-m_entryPrice)/m_entryPrice < 0.004)
             return;
         // trigger candle minimum to tp must not intersect with EMA50 or EMA200
         const auto &smallTimeframeEMA50Data = smallTimeframeObserver.getEMAData(50);
