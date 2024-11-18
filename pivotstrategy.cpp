@@ -210,7 +210,7 @@ void PivotStrategy::processEntry()
         return;
     if(!m_hasBoughtAsset)
     {
-        quint32 bigTimeframeSliderWindowSize = 3;
+        quint32 bigTimeframeSliderWindowSize = 5;
         if(!bigTimeframeObserver.hasLowerSupport(bigTimeframeSliderWindowSize))
             return;
         const auto &currentCandle = smallTimeframeObserver.observerData().last().candleData;
