@@ -293,10 +293,10 @@ void PivotStrategy::processEntry()
         if(lowestCandleShadow < 0)
             return;
         m_entryPrice = currentPrice;
-        m_stopLossPrice = lowerSupportLowerBound*(1-0.002);
+        m_stopLossPrice = lowestCandleShadow;
         // // prevent idiotic stoploss amount
         // m_stopLossPrice = std::max(lowestCandleShadow, m_entryPrice*(1-0.01));
-        m_tpPrice = m_entryPrice + (m_entryPrice - lowestCandleShadow)*1;
+        m_tpPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1;
         // get at least a minimum tp amount
         if(std::abs(m_tpPrice-m_entryPrice)/m_entryPrice < 0.004)
             return;
