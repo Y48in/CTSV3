@@ -2,6 +2,7 @@
 #define LOGGER_H
 
 #include <QObject>
+#include <QQmlEngine>
 // #include <QMutex>
 #include <QScopedPointer>
 #include <QString>
@@ -14,6 +15,8 @@
 class Logger : public QObject
 {
     Q_OBJECT
+    QML_ELEMENT
+    QML_UNCREATABLE("")
 public:
     ~Logger() {}
     static Logger* instance()

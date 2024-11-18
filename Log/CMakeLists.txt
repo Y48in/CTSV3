@@ -5,6 +5,6 @@ qt_add_library(${lib_name} STATIC
 )
 
 target_link_libraries(${lib_name}
-    PUBLIC Qt::Core
+    PRIVATE Qt::Quick
 )
 target_include_directories(${lib_name} INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})

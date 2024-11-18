@@ -6,6 +6,8 @@ PivotStrategy::PivotStrategy(QObject *parent)
     auto initializeForTimeframe = [=, this](QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe) {
         m_observerPacks[timeframe].reset(new ObserverPack {sliderWindowConfigs, timeframe});
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
+            if(!m_broker)
+                return;
             m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
         });
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::initialized, this, [=, this]() {

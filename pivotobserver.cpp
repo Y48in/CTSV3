@@ -1,13 +1,14 @@
 #include "pivotobserver.h"
 #include <ta_libc.h>
 
-PivotObserver::PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe, QObject *parent)
+PivotObserver::PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe, QSharedPointer<QDateTime> customCurrentDateTime, QObject *parent)
     : QObject{parent}
     , m_timeframe {timeframe}
+    , m_customCurrentDateTime(customCurrentDateTime)
 {
     dataFetchTimer.setInterval(10000);
     QObject::connect(&dataFetchTimer, &QTimer::timeout, this, &PivotObserver::requestMissingCandleData);
-    dataFetchTimer.start();
+    // dataFetchTimer.start();
     QTimer::singleShot(0, this, [&]() {
         requestMissingCandleData();
     });
@@ -79,7 +80,7 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
     }
     if(m_observerData.isEmpty())
         return;
-    if(m_observerData.lastKey().msecsTo(QDateTime::currentDateTime()) < Timeframe::getCandleIntervalMS(m_timeframe))
+    if(m_observerData.lastKey().msecsTo(m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime()) < Timeframe::getCandleIntervalMS(m_timeframe))
     {
         lastOpenCandleValid = false;
         dataFetchTimer.stop();
@@ -152,7 +153,7 @@ bool PivotObserver::addNewCandle(const QDateTime &candleOpenTime, const CandleDa
     {
         if(!lastOpenCandleValid)
         {
-            dataFetchTimer.start();
+            // dataFetchTimer.start();
             requestMissingCandleData();
             setIsInitialized(false);
             return false;
@@ -172,7 +173,7 @@ bool PivotObserver::addNewCandle(const QDateTime &candleOpenTime, const CandleDa
     // if interval is 3 candles or more away, it means that a candle is missed in between. fetch data again
     else
     {
-        dataFetchTimer.start();
+        // dataFetchTimer.start();
         requestMissingCandleData();
         setIsInitialized(false);
         return false;
@@ -235,15 +236,16 @@ void PivotObserver::requestMissingCandleData()
     const auto &intervalMS = Timeframe::getCandleIntervalMS(m_timeframe);
     if(m_observerData.isEmpty())
     {
-        startTime = QDateTime::currentDateTime().addMSecs(-intervalMS * m_totalWorkingCandleCount);
+        startTime = (m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime()).addMSecs(-intervalMS * m_totalWorkingCandleCount);
         endTime = startTime.addMSecs(intervalMS * m_batchFetchCandleCount);
     }
     else
     {
         startTime = m_observerData.lastKey();
-        endTime = std::min(QDateTime::currentDateTime(), m_observerData.lastKey().addMSecs(m_batchFetchCandleCount * Timeframe::getCandleIntervalMS(m_timeframe)));
+        endTime = std::min(m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime(), m_observerData.lastKey().addMSecs(m_batchFetchCandleCount * Timeframe::getCandleIntervalMS(m_timeframe)));
     }
     emit requestCandleData(startTime, endTime);
+    dataFetchTimer.start();
 }
 
 const QMap<QDateTime, PivotObserver::ObserverData> & PivotObserver::observerData() const

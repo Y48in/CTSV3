@@ -27,7 +27,7 @@ public:
         CandleData candleData;
         double pricePoint;
     };
-    explicit PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe, QObject *parent = nullptr);
+    explicit PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe, QSharedPointer<QDateTime> customCurrentDateTime = QSharedPointer<QDateTime>(), QObject *parent = nullptr);
 
     QSet<quint32> requiredEMAs() const;
     void setRequiredEMAs(const QSet<quint32> &newRequiredEMAs);
@@ -71,6 +71,7 @@ private slots:
     void requestMissingCandleData();
 
 private:
+    QSharedPointer<QDateTime> m_customCurrentDateTime;
     Logger *m_logger {Logger::instance()};
     inline void recordLog(const Logger::LogSeverity &severity, const Logger::LogCategory &category, const QString &message) const
     {

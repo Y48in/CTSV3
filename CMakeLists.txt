@@ -13,14 +13,14 @@ qt_standard_project_setup()
 add_subdirectory(Log)
 add_subdirectory(ta-lib)
 
-qt_add_executable(appCTS
-    main.cpp
+qt_add_executable(ctsServer
+    mainserver.cpp
 )
 
-qt_add_qml_module(appCTS
-    URI appCTS_qml
+qt_add_qml_module(ctsServer
+    URI ctsServer_qml
     VERSION 1.0
-    QML_FILES Main.qml
+    QML_FILES
     SOURCES bingx.h bingx.cpp
     SOURCES BrokerType.h
     SOURCES MarketType.h
@@ -81,28 +81,117 @@ qt_add_qml_module(appCTS
     SOURCES candleholder.h candleholder.cpp
 )
 
+qt_add_executable(ctsClient
+    mainclient.cpp
+)
+
+qt_add_qml_module(ctsClient
+    URI ctsClient_qml
+    VERSION 1.0
+    QML_FILES Main.qml
+    SOURCES bingx.h bingx.cpp
+    SOURCES BrokerType.h
+    SOURCES MarketType.h
+    SOURCES BrokerEnvironment.h
+    SOURCES RateLimit.h
+    SOURCES HTTPRequestType.h
+    SOURCES BrokerAPIRequestSecurityType.h
+    SOURCES BrokerAccountCredentials.h
+    SOURCES BrokerEndpoint.h
+    SOURCES requestmanager.cpp requestmanager.h
+    SOURCES Currency.h TradingPair.h
+    SOURCES OrderSide.h
+    SOURCES MarketStatus.h
+    SOURCES qcompressor.cpp qcompressor.h
+    SOURCES BingXSpotOrderType.h
+    SOURCES BingXSpotOrderUpdateReport.h
+    SOURCES IBroker.h
+    SOURCES BingXSpotOrderStatus.h
+    SOURCES Timeframe.h
+    SOURCES CandleID.h
+    SOURCES CandleData.h
+    SOURCES NewTradeReport.h
+    SOURCES manager.h manager.cpp
+    SOURCES wavestrategy.h wavestrategy.cpp
+    SOURCES ITradeModule.h
+    SOURCES strategymodulebase.h strategymodulebase.cpp
+    SOURCES ReliableDouble.h
+    SOURCES MarketEvaluation.h
+    SOURCES strategyplug.h strategyplug.cpp
+    SOURCES UserAccountCredentials.h
+    SOURCES useraccount.h useraccount.cpp
+    SOURCES StrategyType.h
+    SOURCES strategyrouter.h strategyrouter.cpp
+    SOURCES marketselector.h marketselector.cpp
+    SOURCES brokeraccountmanager.h brokeraccountmanager.cpp
+    SOURCES spotbalancemanager.h spotbalancemanager.cpp
+    SOURCES Balance.h
+    SOURCES CurrencyAmount.h
+    SOURCES spotmarketmanager.h spotmarketmanager.cpp
+    SOURCES BalanceLimitType.h
+    SOURCES weightedaveragepricetracker.h weightedaveragepricetracker.cpp
+    SOURCES CurrencyBalanceStatus.h
+    SOURCES bingxordermanager.h bingxordermanager.cpp
+    SOURCES ordermanagerbase.h ordermanagerbase.cpp
+    SOURCES bingxspotorder.h bingxspotorder.cpp
+    SOURCES BingXTimeInForce.h
+    SOURCES pricetracker.h pricetracker.cpp
+    SOURCES IPriceModule.h
+    SOURCES profitplan.h profitplan.cpp
+    SOURCES channelstrategy.h channelstrategy.cpp
+    SOURCES PriceTick.h
+    SOURCES ICandleModule.h
+    SOURCES channelobserver.h channelobserver.cpp
+    SOURCES ctstester.h ctstester.cpp
+    SOURCES pivotstrategy.h pivotstrategy.cpp
+    SOURCES pivotobserver.h pivotobserver.cpp
+    SOURCES CandlePricePointCalculationMethod.h
+    SOURCES candleholder.h candleholder.cpp
+    SOURCES strategytester.h strategytester.cpp
+)
+
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
 # If you are developing for iOS or macOS you should consider setting an
 # explicit, fixed bundle identifier manually though.
-set_target_properties(appCTS PROPERTIES
-#    MACOSX_BUNDLE_GUI_IDENTIFIER com.example.appCTS
+set_target_properties(ctsServer PROPERTIES
+#    MACOSX_BUNDLE_GUI_IDENTIFIER com.example.ctsServer
+    MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+    MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+    MACOSX_BUNDLE TRUE
+    WIN32_EXECUTABLE TRUE
+)
+set_target_properties(ctsClient PROPERTIES
+#    MACOSX_BUNDLE_GUI_IDENTIFIER com.example.ctsClient
     MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
     MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
     MACOSX_BUNDLE TRUE
     WIN32_EXECUTABLE TRUE
 )
 
-target_link_libraries(appCTS
-    PRIVATE Qt6::Quick
-    PRIVATE Qt6::Network
-    PRIVATE Qt6::WebSockets
+target_link_libraries(ctsServer
+    PRIVATE Qt::Quick
+    PRIVATE Qt::Network
+    PRIVATE Qt::WebSockets
+    PRIVATE Log
+    PRIVATE ZLIB::ZLIB
+    PRIVATE TA-Lib
+)
+target_link_libraries(ctsClient
+    PRIVATE Qt::Quick
+    PRIVATE Qt::Network
+    PRIVATE Qt::WebSockets
     PRIVATE Log
     PRIVATE ZLIB::ZLIB
     PRIVATE TA-Lib
 )
 
 include(GNUInstallDirs)
-install(TARGETS appCTS
+install(TARGETS ctsServer
+    BUNDLE DESTINATION .
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+install(TARGETS ctsClient
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}

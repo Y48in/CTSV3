@@ -3,9 +3,10 @@
 
 #include <QObject>
 #include <QDebug>
+#include <QtGlobal>
+#include <QScopedPointer>
 
-#include "spotbalancemanager.h"
-#include "spotmarketmanager.h"
+#include "manager.h"
 
 class CTSTester : public QObject
 {
@@ -21,6 +22,7 @@ private:
     QSharedPointer<PriceTracker> priceTracker {new PriceTracker};
     SpotBalanceManager spotBalanceManager;
     SpotMarketManager spotMarketManager {spotBalanceManager};
+    QScopedPointer<Manager> m_manager {new Manager};
 };
 
 #endif // CTSTESTER_H

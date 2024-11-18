@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.VirtualKeyboard
 
+import ctsClient_qml 1.0
+
 Window {
     id: window
     width: 640
