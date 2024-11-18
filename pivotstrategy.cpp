@@ -34,7 +34,10 @@ PivotStrategy::PivotStrategy(QObject *parent)
         });
 
         if(!isInitialized())
+        {
+            qDebug() << QStringLiteral("pair %1 initialized").arg(m_pair.toString());
             QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
+        }
     });
 
     // QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
