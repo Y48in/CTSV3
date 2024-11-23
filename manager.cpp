@@ -1,5 +1,6 @@
 #include "manager.h"
 #include <QMetaEnum>
+#include "strategyprofiler.h"
 #include "wavestrategy.h"
 #include "channelstrategy.h"
 #include "pivotstrategy.h"
@@ -67,6 +68,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
     };
 
     auto genericInstantiator = [&](auto *obj) {
+        QWeakPointer<IBroker> targetBrokerWeakptr = brokers[broker];
         QObject::connect(obj, &StrategyModuleBase::initialized, this, [=, this]() {
             const auto &subscribedAccountCredentialsSet = plugResultSubscriptions[strategyType][broker][environment][market][pair];
             for(const auto &credential : subscribedAccountCredentialsSet)
@@ -90,6 +92,13 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         auto candleRawPtr = dynamic_cast<ICandleModule *>(obj);
         if(candleRawPtr)
         {
+            candleRawPtr->setCandleRequestCallback([=, this](Timeframe::TimeframeEnum timeframe, QDateTime startTime, QDateTime endTime){
+                auto brokerSptr = targetBrokerWeakptr.lock();
+                if(!brokerSptr)
+                    return;
+                brokerSptr->requestCandleData(obj, environment, market, CandleID {pair, timeframe}, startTime, endTime, brokerSptr->candleDataRequestBatchMax(environment, market));
+            });
+            candleRawPtr->setCandleDataRequestBatchMax(brokers[broker]->candleDataRequestBatchMax(environment, market));
             auto requiredTimeframes = candleRawPtr->requiredCandleSubscriptionTimeframes();
             for(const auto &timeframe : std::as_const(requiredTimeframes))
             {
@@ -142,6 +151,7 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         if(!strategyPlugSptr)
             return;
         strategyPlugSptr->profitPlanSet(pair, profitPlan);
+        // StrategyProfiler::instance()->onNewProfitPlan(strategyType, broker, environment, market, pair, profitPlan);
     });
     QObject::connect(strategyPlugSptr.get(), &StrategyPlug::pairProfitPlanSet, this, [=, this](TradingPair pair, QSharedPointer<ProfitPlan> profitPlan) {
         const auto &subscribedAccountCredentialsSet = plugResultSubscriptions[strategyType][broker][environment][market][pair];
@@ -314,7 +324,6 @@ void Manager::initializeBrokers()
             brokerAccount->onSpotBalancesFetched(balances);
         });
     };
-    bingX.reset(new BingX);
     bingX->getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
     brokers[BrokerType::BingX] = bingX;
     connectBrokerSignals(bingX.get());

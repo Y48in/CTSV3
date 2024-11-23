@@ -26,6 +26,11 @@ void StrategyModuleBase::setPair(TradingPair pair)
     m_pair = pair;
 }
 
+void StrategyModuleBase::setCustomDateTime(QSharedPointer<QDateTime> customDateTime)
+{
+    m_customDateTime = customDateTime;
+}
+
 bool StrategyModuleBase::isInitialized()
 {
     return m_isInitialized;

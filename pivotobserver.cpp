@@ -9,7 +9,8 @@ PivotObserver::PivotObserver(QHash<quint32, PivotObserverSliderConfig> sliderWin
     dataFetchTimer.setInterval(10000);
     QObject::connect(&dataFetchTimer, &QTimer::timeout, this, &PivotObserver::requestMissingCandleData);
     // dataFetchTimer.start();
-    QTimer::singleShot(0, this, [&]() {
+    QTimer::singleShot(0, this, [=, this]() {
+        fetchTime = (m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime()).addMSecs(-Timeframe::getCandleIntervalMS(timeframe) * m_totalWorkingCandleCount);
         requestMissingCandleData();
     });
 
@@ -49,16 +50,10 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
 {
     if(data.isEmpty())
     {
-        m_totalWorkingCandleCount -= m_batchFetchCandleCount;
+        fetchTime = std::min(m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime(), fetchTime.addMSecs(Timeframe::getCandleIntervalMS(m_timeframe) * m_batchFetchCandleCount));
         requestMissingCandleData();
         setIsInitialized(false);
         return;
-    }
-    if(m_isFirstSuccessfulFetch)
-    {
-        if(data.size() < m_batchFetchCandleCount)
-            m_totalWorkingCandleCount -= m_batchFetchCandleCount-data.size();
-        m_isFirstSuccessfulFetch = false;
     }
     for(auto i = data.cbegin(), end = data.cend(); i != end; ++i)
     {
@@ -78,9 +73,7 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
     {
         removeFirstEntry();
     }
-    if(m_observerData.isEmpty())
-        return;
-    if(m_observerData.lastKey().msecsTo(m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime()) < Timeframe::getCandleIntervalMS(m_timeframe))
+    if(std::abs(m_observerData.lastKey().msecsTo(m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime())) < Timeframe::getCandleIntervalMS(m_timeframe))
     {
         lastOpenCandleValid = false;
         dataFetchTimer.stop();
@@ -120,7 +113,10 @@ void PivotObserver::setCandleData(QMap<QDateTime, CandleData> data)
     }
     else
     {
-        requestMissingCandleData();
+        dataFetchTimer.start();
+        QTimer::singleShot(400, this, [=, this]() {
+            requestMissingCandleData();
+        });
         setIsInitialized(false);
     }
 }
@@ -145,7 +141,7 @@ bool PivotObserver::addNewCandle(const QDateTime &candleOpenTime, const CandleDa
         m_lastOpenCandleData = candleData;
         if(!lastOpenCandleValid)
         {
-            lastOpenCandleTime = candleOpenTime;
+            m_lastOpenCandleTime = candleOpenTime;
             lastOpenCandleValid = true;
         }
     }
@@ -163,11 +159,12 @@ bool PivotObserver::addNewCandle(const QDateTime &candleOpenTime, const CandleDa
             ObserverData dataToPush;
             dataToPush.pricePoint = getPricePoint(m_lastOpenCandleData, CandlePricePointCalculationMethod::Close);
             dataToPush.candleData = m_lastOpenCandleData;
-            m_observerData.insert(lastOpenCandleTime, dataToPush);
-            removeFirstEntry();
+            m_observerData.insert(m_lastOpenCandleTime, dataToPush);
+            if(m_observerData.size() > m_totalWorkingCandleCount)
+                removeFirstEntry();
             processLastCandleData();
             m_lastOpenCandleData = candleData;
-            lastOpenCandleTime = candleOpenTime;
+            m_lastOpenCandleTime = candleOpenTime;
         }
     }
     // if interval is 3 candles or more away, it means that a candle is missed in between. fetch data again
@@ -234,16 +231,12 @@ void PivotObserver::requestMissingCandleData()
     QDateTime startTime;
     QDateTime endTime;
     const auto &intervalMS = Timeframe::getCandleIntervalMS(m_timeframe);
-    if(m_observerData.isEmpty())
+    if(!m_observerData.isEmpty())
     {
-        startTime = (m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime()).addMSecs(-intervalMS * m_totalWorkingCandleCount);
-        endTime = startTime.addMSecs(intervalMS * m_batchFetchCandleCount);
+        fetchTime  = m_observerData.lastKey();
     }
-    else
-    {
-        startTime = m_observerData.lastKey();
-        endTime = std::min(m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime(), m_observerData.lastKey().addMSecs(m_batchFetchCandleCount * Timeframe::getCandleIntervalMS(m_timeframe)));
-    }
+    startTime = fetchTime;
+    endTime = std::min(m_customCurrentDateTime ? *m_customCurrentDateTime : QDateTime::currentDateTime(), startTime.addMSecs(intervalMS * m_batchFetchCandleCount));
     emit requestCandleData(startTime, endTime);
     dataFetchTimer.start();
 }
@@ -255,7 +248,7 @@ const QMap<QDateTime, PivotObserver::ObserverData> & PivotObserver::observerData
 
 void PivotObserver::processLastCandleData()
 {
-    while(m_candlePricePoints.size() >= m_totalWorkingCandleCount)
+    while(m_candlePricePoints.size() >= m_observerData.size())
         m_candlePricePoints.erase(std::prev(m_candlePricePoints.cend(), 1));
     m_candlePricePoints.append(m_observerData.last().candleData.closePrice);
     for(auto i = sliders.begin(), end = sliders.end(); i != end; ++i)
@@ -399,11 +392,12 @@ void PivotObserver::processLastCandleData()
                                  , QMap<ReliableDouble, ResistanceSupportLevelDetails> &toLevelHash, QHash<QDateTime, ReliableDouble> &toTimeToLevelHash, bool isEndTargetSupport)
         {
             const auto &targetCandleTime = fromIt->lastCandleTime;
-            const auto &targetLevelPricePoint = fromIt.key();
+            const auto &targetLastCandle = fromIt->lastCandle;
             insertLevel(toLevelHash, toTimeToLevelHash, targetCandleTime, fromIt->lastCandle, isEndTargetSupport);
+            ReliableDouble targetLevelPricePoint = isEndTargetSupport ? targetLastCandle.lowestPrice : targetLastCandle.highestPrice;
             toLevelHash[targetLevelPricePoint].correspondingCandleTimes.unite(fromIt->correspondingCandleTimes);
             fromTimeToLevelHash.remove(targetCandleTime);
-            fromLevelHash.remove(targetLevelPricePoint);
+            fromLevelHash.remove(fromIt.key());
         };
         const auto &newCandleClosePrice = m_observerData.last().candleData.closePrice;
         auto nextHigherSupportIterator = sliderData.supportLevels.upperBound(newCandleClosePrice);
@@ -412,7 +406,7 @@ void PivotObserver::processLastCandleData()
             ++(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide);
             if(nextHigherSupportIterator->numberOfClosedCandlesOnOppositeSide >= 3)
             {
-                transferLevel(sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, nextHigherSupportIterator, sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, nextHigherSupportIterator->isSupport);
+                transferLevel(sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, nextHigherSupportIterator, sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, !nextHigherSupportIterator->isSupport);
                 nextHigherSupportIterator = sliderData.supportLevels.upperBound(newCandleClosePrice);
                 continue;
             }
@@ -427,7 +421,7 @@ void PivotObserver::processLastCandleData()
                 ++(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide);
                 if(nextLowerResistanceIterator->numberOfClosedCandlesOnOppositeSide >= 3)
                 {
-                    transferLevel(sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, nextLowerResistanceIterator, sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, nextLowerResistanceIterator->isSupport);
+                    transferLevel(sliderData.resistanceLevels, sliderData.lastCandleTimeToResistantLevelHash, nextLowerResistanceIterator, sliderData.supportLevels, sliderData.lastCandleTimeToSupportLevelHash, !nextLowerResistanceIterator->isSupport);
                     emit resistanceBroke(sliderWindowSize);
                     nextLowerResistanceIterator = sliderData.resistanceLevels.upperBound(newCandleClosePrice);
                     continue;
@@ -444,9 +438,19 @@ void PivotObserver::processLastCandleData()
     emit candleClosed(m_observerData.lastKey(), m_observerData.last().candleData);
 }
 
+void PivotObserver::setBatchFetchCandleCount(quint32 newBatchFetchCandleCount)
+{
+    m_batchFetchCandleCount = newBatchFetchCandleCount;
+}
+
 CandleData PivotObserver::lastOpenCandleData() const
 {
     return m_lastOpenCandleData;
+}
+
+QDateTime PivotObserver::lastOpenCandleTime() const
+{
+    return m_lastOpenCandleTime;
 }
 
 void PivotObserver::removeFirstEntry()

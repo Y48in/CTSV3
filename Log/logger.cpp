@@ -63,6 +63,8 @@ bool Logger::initialize()
 
 void Logger::recordLog(LogDetails details)
 {
+    if(details.source == "BingX")
+        return;
     // for multi-thread
     // static QMutex mutex;
     // QMutexLocker locker(&mutex);

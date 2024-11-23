@@ -68,3 +68,23 @@ double ProfitPlan::currentTotalInvestmentRate() const
 {
     return m_currentTotalInvestmentRate;
 }
+
+double ProfitPlan::currentPriceBeforeCommands() const
+{
+    return m_currentPriceBeforeCommands;
+}
+
+void ProfitPlan::setCurrentPriceBeforeCommands(double currentPrice)
+{
+    m_currentPriceBeforeCommands = currentPrice;
+}
+
+QDateTime ProfitPlan::currentTimeBeforeCommands() const
+{
+    return m_currentTimeBeforeCommands;
+}
+
+void ProfitPlan::setCurrentTimeBeforeCommands(const QDateTime &newCurrentTimeBeforeCommands)
+{
+    m_currentTimeBeforeCommands = newCurrentTimeBeforeCommands;
+}

@@ -1,8 +1,8 @@
 #include "bingx.h"
+#include "ICandleHistoryDigest.h"
 #include "qcompressor.h"
 
-BingX::BingX(QObject *parent)
-    : IBroker{parent}
+BingX::BingX()
 {
     fillTimeframeStringToEnumHash();
 
@@ -32,6 +32,11 @@ BingX::BingX(QObject *parent)
 BrokerType::BrokerTypeEnum BingX::brokerType() const
 {
     return BrokerType::BingX;
+}
+
+double BingX::takerFee(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market)
+{
+    return 0.001;
 }
 
 bool BingX::isTradeable(const TradingPair &pair)
@@ -147,6 +152,19 @@ void BingX::requestCandleData(QObject *recipientContext, BrokerEnvironment::Brok
         parameters.insert("limit", QStringLiteral("%1").arg(limit));
     recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 called requestCandleData for pair %3 timeframe %4, from time %5 to %6, limit %7").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), candleID.tradingPair.toString(), Timeframe::getStringRepresentation(candleID.timeframe), startTime.toString("yyyy-MM-dd_hh:mm:ss.z"), endTime.toString("yyyy-MM-dd_hh:mm:ss.z")).arg(limit));
     prepareAndSendAPIRequest(recipientContext, environment, market, "requestCandleData", "/openApi/spot/v2/market/kline", HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::NONE, responseHandler);
+}
+
+quint32 BingX::candleDataRequestBatchMax(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market)
+{
+    switch (market) {
+    case MarketType::Spot:
+    {
+        return 1000;
+    }
+    break;
+    default:
+        return 0;
+    }
 }
 
 void BingX::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<BingXSpotOrder> spotOrder)
@@ -889,7 +907,7 @@ void BingX::initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEn
     QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::connected, this, [=, this]() {
         auto &endpointSptr = spotPublicWebSocketStreams[environment];
         endpointSptr->reconnectTimer.stop();
-        recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 connected").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment),MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
+        recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 connected").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment),MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
         endpointSptr->tradeSubscriptionsRequired = tradeSubscriptions[environment][MarketType::Spot];
         endpointSptr->candleSubscriptionsRequired = candleSubscriptions[environment][MarketType::Spot];
         endpointSptr->subscriptionTimer.setInterval(webSocketStreamMessageLimitIntervalMS);

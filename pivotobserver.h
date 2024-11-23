@@ -58,8 +58,11 @@ public:
     bool isTrendFalling(quint32 targetSliderWindowSize) const;
 
     CandleData lastOpenCandleData() const;
+    QDateTime lastOpenCandleTime() const;
 
     const QMap<QDateTime, ObserverData> & observerData() const;
+
+    void setBatchFetchCandleCount(quint32 newBatchFetchCandleCount);
 
 signals:
     void initialized();
@@ -86,8 +89,9 @@ private:
     void processLastCandleData();
     bool lastOpenCandleValid {false};
     CandleData m_lastOpenCandleData;
-    QDateTime lastOpenCandleTime;
-    quint32 m_totalWorkingCandleCount {4000};
+    QDateTime m_lastOpenCandleTime;
+    QDateTime fetchTime;
+    quint32 m_totalWorkingCandleCount {500};
     bool m_isFirstSuccessfulFetch {true};
     quint32 m_batchFetchCandleCount {1000};
     struct ResistanceSupportLevelDetails {

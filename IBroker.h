@@ -13,18 +13,11 @@
 #include "CandleID.h"
 #include "CurrencyBalanceStatus.h"
 
-class ICandleHistoryDigest
-{
-public:
-    virtual ~ICandleHistoryDigest() {}
-    virtual void candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data) = 0;
-};
-
 class IBroker : public QObject
 {
     Q_OBJECT
 public:
-    explicit IBroker(QObject *parent)
+    explicit IBroker(QObject *parent = nullptr)
         : QObject{parent}
     {}
     virtual ~IBroker(){}
@@ -32,6 +25,8 @@ public:
     virtual BrokerType::BrokerTypeEnum brokerType() const = 0;
     virtual void requestLatestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, quint32 limit) = 0;
     virtual void requestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QDateTime startTime, QDateTime endTime, quint32 limit) = 0;
+    virtual quint32 candleDataRequestBatchMax(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;
+    virtual double takerFee(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;
 
     // virtual QSet<TradingPair> tradeablePairs(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;
     // virtual double minTradeabeBaseQuantity(const Currency &baseCurrency, const Currency &quoteCurrency) const = 0;

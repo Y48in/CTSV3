@@ -2,6 +2,8 @@
 #define PROFITPLAN_H
 
 #include <QObject>
+#include <QList>
+#include <QDateTime>
 
 #include "MarketStatus.h"
 #include "ReliableDouble.h"
@@ -28,6 +30,12 @@ public:
 
     double currentTotalInvestmentRate() const;
 
+    double currentPriceBeforeCommands() const;
+    void setCurrentPriceBeforeCommands(double currentPrice);
+
+    QDateTime currentTimeBeforeCommands() const;
+    void setCurrentTimeBeforeCommands(const QDateTime &newCurrentTimeBeforeCommands);
+
 signals:
     void investOpportunityOpenChanged(bool newInvestOpportunityOpen);
     void profitabilityIndexChanged(ReliableDouble oldProfitabilityIndex, ReliableDouble newProfitabilityIndex);
@@ -40,6 +48,9 @@ private:
     bool m_investOpportunityOpen {false};
     ReliableDouble m_profitabilityIndex;
     double m_currentTotalInvestmentRate {0.0};
+    // used for profiling purposes
+    double m_currentPriceBeforeCommands;
+    QDateTime m_currentTimeBeforeCommands;
 };
 
 #endif // PROFITPLAN_H

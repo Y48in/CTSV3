@@ -4,42 +4,48 @@ PivotStrategy::PivotStrategy(QObject *parent)
 : StrategyModuleBase {parent}
 {
     auto initializeForTimeframe = [=, this](QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs, Timeframe::TimeframeEnum timeframe) {
-        m_observerPacks[timeframe].reset(new ObserverPack {sliderWindowConfigs, timeframe});
+        observersRequiringInitialization.insert(timeframe);
+        m_observerPacks[timeframe].reset(new ObserverPack {sliderWindowConfigs, timeframe, m_customDateTime});
+        m_observerPacks[timeframe]->observer.setBatchFetchCandleCount(candleDataRequestBatchMax);
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
-            if(!m_broker)
-                return;
-            m_broker->requestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, start, end, 1000);
+            candleRequestCallback(timeframe, start, end);
         });
         QObject::connect(&m_observerPacks[timeframe]->observer, &PivotObserver::initialized, this, [=, this]() {
+            observersRequiringInitialization.remove(timeframe);
+            if(observersRequiringInitialization.isEmpty())
+            {
+                qDebug() << QStringLiteral("pair %1 initialized").arg(m_pair.toString());
+                QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
+            }
             m_allTimeHigh = std::max(m_allTimeHigh, m_observerPacks[timeframe]->observer.allTimeHighInProbedCandles());
         });
     };
     QTimer::singleShot(0, this, [=, this]() {
-        if(!activeProfitPlan)
-            createNewProfitPlan(MarketStatus::Rising, 1, false);
+        // if(!activeProfitPlan)
+        //     createNewProfitPlan(MarketStatus::Rising, 1, false);
 
         QHash<quint32, PivotObserverSliderConfig> sliderWindowConfigs;
         // sliderWindowConfigs[18].identicalLevelsComparisonThreshold = 0.02;
-        sliderWindowConfigs[5].identicalLevelsComparisonThreshold = 0.01;
+        sliderWindowConfigs[bigTimeframeSliderWindowSize].identicalLevelsComparisonThreshold = 0.0;
         initializeForTimeframe(sliderWindowConfigs, m_bigTimeframe);
-        m_observerPacks[m_bigTimeframe]->observer.setTotalWorkingCandleCount(1000);
+        m_observerPacks[m_bigTimeframe]->observer.setTotalWorkingCandleCount(300);
         QObject::connect(&m_observerPacks[m_bigTimeframe]->observer, &PivotObserver::resistanceBroke, this, &PivotStrategy::processEntry);
         sliderWindowConfigs.clear();
         // // sliderWindowConfigs[45].identicalLevelsComparisonThreshold = 0.003;
         // // sliderWindowConfigs[15].identicalLevelsComparisonThreshold = 0.002;
         sliderWindowConfigs[3].identicalLevelsComparisonThreshold = 0.005;
         initializeForTimeframe(sliderWindowConfigs, m_smallTimeframe);
-        m_observerPacks[m_smallTimeframe]->observer.setTotalWorkingCandleCount(50);
+        m_observerPacks[m_smallTimeframe]->observer.setTotalWorkingCandleCount(200);
         m_observerPacks[m_smallTimeframe]->observer.setRequiredEMAs(QSet<quint32>() << 50 << 200);
         QObject::connect(&m_observerPacks[m_smallTimeframe]->observer, &PivotObserver::candleClosed, this, [=, this]() {
             processEntry();
         });
 
-        if(!isInitialized())
-        {
-            qDebug() << QStringLiteral("pair %1 initialized").arg(m_pair.toString());
-            QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
-        }
+        // if(!isInitialized())
+        // {
+        //     qDebug() << QStringLiteral("pair %1 initialized").arg(m_pair.toString());
+        //     QTimer::singleShot(0, this, &StrategyModuleBase::initialized);
+        // }
     });
 
     // QObject::connect(&smallTimeframeCandleHolder, &CandleHolder::requestCandleData, this, [=, this](QDateTime start, QDateTime end) {
@@ -86,6 +92,16 @@ void PivotStrategy::onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPoint
     // }
 }
 
+void PivotStrategy::setCandleRequestCallback(std::function<void (Timeframe::TimeframeEnum, QDateTime, QDateTime)> func)
+{
+    candleRequestCallback = func;
+}
+
+void PivotStrategy::setCandleDataRequestBatchMax(quint32 maxBatchCount)
+{
+    candleDataRequestBatchMax = maxBatchCount;
+}
+
 void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
 {
     const auto &price = newTrade->price;
@@ -110,7 +126,10 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             qDebug() << "m_tpPrice :" << m_tpPrice;
             qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
             qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+            activeProfitPlan->setCurrentTimeBeforeCommands(newTrade->time);
+            activeProfitPlan->setCurrentPriceBeforeCommands(m_stopLossPrice);
             activeProfitPlan->pullOut(1);
+            activeProfitPlan->finish();
             m_hasBoughtAsset = false;
             m_thisPlanHigh = 0;
             return;
@@ -146,7 +165,10 @@ void PivotStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
             qDebug() << "m_tpPrice :" << m_tpPrice;
             qDebug() << "m_thisPlanHigh :" << m_thisPlanHigh;
             qDebug() << "m_allTimeHigh :" << m_allTimeHigh;
+            activeProfitPlan->setCurrentTimeBeforeCommands(newTrade->time);
+            activeProfitPlan->setCurrentPriceBeforeCommands(m_tpPrice);
             activeProfitPlan->pullOut(1);
+            activeProfitPlan->finish();
             m_hasBoughtAsset = false;
             m_thisPlanHigh = 0;
             return;
@@ -215,50 +237,14 @@ void PivotStrategy::processEntry()
         return;
     if(!m_hasBoughtAsset)
     {
-        quint32 bigTimeframeSliderWindowSize = 5;
         if(!bigTimeframeObserver.hasLowerSupport(bigTimeframeSliderWindowSize))
             return;
         const auto &currentCandle = smallTimeframeObserver.observerData().last().candleData;
-        double currentPrice = qFuzzyCompare(m_lastPrice, 0) ? currentCandle.closePrice : m_lastPrice;
+        // double currentPrice = qFuzzyCompare(m_lastPrice, 0) ? currentCandle.closePrice : m_lastPrice;
+        double currentPrice = currentCandle.closePrice;
         // must be a green candle
         if(currentCandle.closePrice < currentCandle.openPrice)
             return;
-        // must be in the right place
-        auto lowerSupportCandle = bigTimeframeObserver.lowerSupportCandle(bigTimeframeSliderWindowSize);
-        auto lowerSupportUpperBound = std::min(lowerSupportCandle.closePrice, lowerSupportCandle.openPrice);
-        auto lowerSupportLowerBound = lowerSupportCandle.lowestPrice;
-        auto checkPosition = [&](double maxPermissibleTradingThreshold) {
-            double minPermissibleTradingThreshold = (lowerSupportLowerBound+lowerSupportUpperBound)/2;
-            for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
-            {
-                const auto &targetCandle = i->candleData;
-                if(targetCandle.lowestPrice < minPermissibleTradingThreshold && targetCandle.highestPrice > maxPermissibleTradingThreshold
-                    || targetCandle.lowestPrice < maxPermissibleTradingThreshold && targetCandle.lowestPrice > minPermissibleTradingThreshold
-                    || targetCandle.highestPrice < maxPermissibleTradingThreshold && targetCandle.highestPrice > minPermissibleTradingThreshold)
-                    return true;
-            }
-            return false;
-        };
-        if(bigTimeframeObserver.hasUpperResistance(bigTimeframeSliderWindowSize))
-        {
-            auto upperResistanceCandle = bigTimeframeObserver.upperResistanceCandle(bigTimeframeSliderWindowSize);
-            auto upperResistanceLowerBound = std::max(upperResistanceCandle.closePrice, upperResistanceCandle.openPrice);
-            double distanceBetweenLevels = upperResistanceLowerBound - lowerSupportUpperBound;
-            if(distanceBetweenLevels/currentPrice < 0.04)
-                return;
-            // if trading opportunity passed, leave with regret
-            if(currentPrice > lowerSupportUpperBound + distanceBetweenLevels/2)
-                return;
-            double maxPermissibleTradingThreshold = lowerSupportUpperBound/*+0.1*distanceBetweenLevels*/;
-            if(!checkPosition(maxPermissibleTradingThreshold))
-                return;
-        }
-        else
-        {
-            double maxPermissibleTradingThreshold = /*(1.005)**/lowerSupportUpperBound;
-            if(!checkPosition(maxPermissibleTradingThreshold))
-                return;
-        }
         // must have a good body
         double currentCandleHeight = currentCandle.highestPrice - currentCandle.lowestPrice;
         double currentCandleBodyToTotalRatio = (currentCandle.closePrice - currentCandle.openPrice)/currentCandleHeight;
@@ -284,6 +270,49 @@ void PivotStrategy::processEntry()
                 return;
             --badCandleIterator;
         }
+        // must be in the right place
+        auto lowerSupportCandle = bigTimeframeObserver.lowerSupportCandle(bigTimeframeSliderWindowSize);
+        auto lowerSupportUpperBound = std::min(lowerSupportCandle.closePrice, lowerSupportCandle.openPrice);
+        auto lowerSupportLowerBound = lowerSupportCandle.lowestPrice;
+        auto checkPosition = [&](double maxPermissibleTradingThreshold) {
+            // double minPermissibleTradingThreshold = (lowerSupportLowerBound+lowerSupportUpperBound)/2;
+            double minPermissibleTradingThreshold = lowerSupportLowerBound;
+            for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
+            {
+                const auto &targetCandle = i->candleData;
+                if(targetCandle.lowestPrice < minPermissibleTradingThreshold && targetCandle.highestPrice > maxPermissibleTradingThreshold
+                    || targetCandle.lowestPrice < maxPermissibleTradingThreshold && targetCandle.lowestPrice > minPermissibleTradingThreshold
+                    || targetCandle.highestPrice < maxPermissibleTradingThreshold && targetCandle.highestPrice > minPermissibleTradingThreshold)
+                    return true;
+            }
+            return false;
+        };
+        if(bigTimeframeObserver.hasUpperResistance(bigTimeframeSliderWindowSize))
+        {
+            // qDebug() << "asd .3";
+            auto upperResistanceCandle = bigTimeframeObserver.upperResistanceCandle(bigTimeframeSliderWindowSize);
+            auto upperResistanceLowerBound = std::max(upperResistanceCandle.closePrice, upperResistanceCandle.openPrice);
+            // double distanceBetweenLevels = upperResistanceLowerBound - lowerSupportUpperBound;
+            // if(distanceBetweenLevels/currentPrice < 0.01)
+            //     return;
+            // qDebug() << "asd 3";
+            // if trading opportunity passed, leave with regret
+            // if(currentPrice > lowerSupportUpperBound + distanceBetweenLevels/2)
+            //     return;
+            // qDebug() << "asd 4";
+            double maxPermissibleTradingThreshold = lowerSupportUpperBound/*+0.1*distanceBetweenLevels*/;
+            if(!checkPosition(maxPermissibleTradingThreshold))
+                return;
+        }
+        else
+        {
+            // qDebug() << "asd .6";
+            double maxPermissibleTradingThreshold = /*(1.005)**/lowerSupportUpperBound;
+            if(!checkPosition(maxPermissibleTradingThreshold))
+                return;
+            // qDebug() << "asd 6";
+        }
+        // qDebug() << "asd 7";
         // calculate stoploss
         double lowestCandleShadow {-1};
         for(auto i = std::prev(smallTimeframeObserver.observerData().cend(), 1), end = std::prev(smallTimeframeObserver.observerData().cend(), 4); i != end; --i)
@@ -303,8 +332,10 @@ void PivotStrategy::processEntry()
         // m_stopLossPrice = std::max(lowestCandleShadow, m_entryPrice*(1-0.01));
         m_tpPrice = m_entryPrice + (m_entryPrice - m_stopLossPrice)*1;
         // get at least a minimum tp amount
-        if(std::abs(m_tpPrice-m_entryPrice)/m_entryPrice < 0.004)
+        double projectedIncome = std::abs(m_tpPrice-m_entryPrice)/m_entryPrice;
+        if(std::abs(m_stopLossPrice-m_entryPrice)/m_entryPrice < 0.004)
             return;
+        // qDebug() << "asd 8";
         // trigger candle minimum to tp must not intersect with EMA50 or EMA200
         const auto &smallTimeframeEMA50Data = smallTimeframeObserver.getEMAData(50);
         const auto &currentEMA50Price = smallTimeframeEMA50Data.last();
@@ -346,17 +377,21 @@ void PivotStrategy::processEntry()
         qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
         qDebug() << "m_tpPrice :" << m_tpPrice;
         qDebug() << "lastCandleHeight :" << currentCandleHeight;
+        createNewProfitPlan(MarketStatus::Rising, projectedIncome, false, smallTimeframeObserver.lastOpenCandleTime().addMSecs(Timeframe::getCandleIntervalMS(m_smallTimeframe)));
+        activeProfitPlan->setCurrentTimeBeforeCommands(smallTimeframeObserver.lastOpenCandleTime().addMSecs(Timeframe::getCandleIntervalMS(m_smallTimeframe)));
+        activeProfitPlan->setCurrentPriceBeforeCommands(m_entryPrice);
         activeProfitPlan->invest(1);
         m_hasBoughtAsset = true;
     }
 }
 
-void PivotStrategy::createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen)
+void PivotStrategy::createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen, QDateTime creationTime)
 {
     activeProfitPlan.reset(new ProfitPlan);
     activeProfitPlan->setMarketStatus(marketStatus);
     activeProfitPlan->setProfitabilityIndex(profitabilityIndex);
     activeProfitPlan->setInvestOpportunityOpen(investOpportunityOpen);
+    activeProfitPlan->setCurrentTimeBeforeCommands(creationTime);
     QObject::connect(activeProfitPlan.get(), &ProfitPlan::planFinished, this, [=, this]() {
         activeProfitPlan.clear();
     });

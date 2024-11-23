@@ -242,6 +242,16 @@ void ChannelStrategy::onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPoi
     }
 }
 
+void ChannelStrategy::setCandleRequestCallback(std::function<void (Timeframe::TimeframeEnum, QDateTime, QDateTime)> func)
+{
+
+}
+
+void ChannelStrategy::setCandleDataRequestBatchMax(quint32 maxBatchCount)
+{
+
+}
+
 void ChannelStrategy::candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data)
 {
     Timeframe::TimeframeEnum timeframe = candleID.timeframe;

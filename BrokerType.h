@@ -2,11 +2,14 @@
 #define BROKERTYPE_H
 
 #include <QObject>
+#include <QQmlEngine>
 #include <QMetaEnum>
 
 class BrokerType : public QObject
 {
     Q_OBJECT
+    QML_SINGLETON
+    QML_ELEMENT
 public:
     BrokerType(QObject *parent=nullptr){}
     enum BrokerTypeEnum
@@ -14,6 +17,20 @@ public:
         BingX
     };
     Q_ENUM(BrokerTypeEnum)
+
+    Q_INVOKABLE QVariantList getComboBoxModel() const
+    {
+        static auto metaEnum = QMetaEnum::fromType<BrokerTypeEnum>();
+        QVariantList result;
+        for(int i{0}; i < metaEnum.keyCount(); ++i)
+        {
+            QVariantMap contents;
+            contents["text"] = metaEnum.key(i);
+            contents["value"] = metaEnum.value(i);
+            result.append(contents);
+        }
+        return result;
+    }
 
     static QByteArray getStringRepresentation(BrokerTypeEnum brokerTypeEnum)
     {

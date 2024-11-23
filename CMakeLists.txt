@@ -148,6 +148,11 @@ qt_add_qml_module(ctsClient
     SOURCES CandlePricePointCalculationMethod.h
     SOURCES candleholder.h candleholder.cpp
     SOURCES strategytester.h strategytester.cpp
+    SOURCES planexecutiondetails.h planexecutiondetails.cpp
+    SOURCES ICandleHistoryDigest.h
+    SOURCES guicandledata.h guicandledata.cpp
+    QML_FILES QMLStrategyTester.qml
+    SOURCES strategyprofiler.h strategyprofiler.cpp
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

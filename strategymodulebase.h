@@ -3,6 +3,7 @@
 
 #include <QObject>
 #include <QSharedPointer>
+#include <QDateTime>
 
 #include "IBroker.h"
 #include "profitplan.h"
@@ -17,6 +18,7 @@ public:
     void setEnvironment(BrokerEnvironment::BrokerEnvironmentEnum environment);
     void setMarket(MarketType::MarketTypeEnum market);
     void setPair(TradingPair pair);
+    void setCustomDateTime(QSharedPointer<QDateTime> customDateTime);
     // strategies that drive from this must emit this signal themselves whenever their initialization is completed
     bool isInitialized();
 
@@ -30,6 +32,7 @@ protected:
     BrokerEnvironment::BrokerEnvironmentEnum m_environment;
     MarketType::MarketTypeEnum m_market;
     TradingPair m_pair;
+    QSharedPointer<QDateTime> m_customDateTime;
 
 private slots:
     void onInitialized();

@@ -41,9 +41,21 @@
 class BingX : public IBroker
 {
     Q_OBJECT
+    Q_DISABLE_COPY(BingX)
+    BingX();
 public:
-    explicit BingX(QObject *parent = nullptr);
+    ~BingX() {}
+    static QSharedPointer<BingX> instance()
+    {
+        // for multi-thread
+        // static QMutex mutex;
+        // QMutexLocker locker(&mutex);
+
+        static QSharedPointer<BingX> instance {new BingX};
+        return instance;
+    }
     BrokerType::BrokerTypeEnum brokerType() const;
+    double takerFee(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market);
 
     bool isTradeable(const TradingPair &pair);
     double pairPriceStep(const TradingPair &pair);
@@ -52,6 +64,7 @@ public:
     double pairMaxNotional(const TradingPair &pair);
     void requestLatestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, quint32 limit);
     void requestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QDateTime startTime, QDateTime endTime, quint32 limit);
+    quint32 candleDataRequestBatchMax(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market);
 
     void placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<BingXSpotOrder> spotOrder);
 

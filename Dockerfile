@@ -30,4 +30,4 @@ RUN cmake -S. -Bbuild && \
     cmake --build build
 
 # Specify the command to run your application
-CMD ["/app/build/appCTS"]
+CMD ["/app/build/ctsServer"]

@@ -47,7 +47,7 @@ private slots:
 
 private:
     void initializeBrokers();
-    QSharedPointer<BingX> bingX;
+    QSharedPointer<BingX> bingX {BingX::instance()};
 
     QHash<BrokerType::BrokerTypeEnum, QSharedPointer<IBroker> > brokers;
     QHash<BrokerType::BrokerTypeEnum, QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, QSet<ITradeModule *> > > > > tradeSubscriptions;

@@ -13,7 +13,7 @@
 #include "ICandleModule.h"
 #include "channelobserver.h"
 
-class ChannelStrategy : public StrategyModuleBase, public ITradeModule, public ICandleModule, public ICandleHistoryDigest
+class ChannelStrategy : public StrategyModuleBase, public ITradeModule, public ICandleModule
 {
     Q_OBJECT
 public:
@@ -22,6 +22,8 @@ public:
     void onNewTrade(QSharedPointer<NewTradeReport> newTrade);
     QSet<Timeframe::TimeframeEnum> requiredCandleSubscriptionTimeframes();
     void onNewCandle(Timeframe::TimeframeEnum timeframe, QSharedPointer<CandleData> newCandleDataReport);
+    void setCandleRequestCallback(std::function<void(Timeframe::TimeframeEnum,QDateTime,QDateTime)> func);
+    void setCandleDataRequestBatchMax(quint32 maxBatchCount);
     void candleHistoryDataReceived(CandleID candleID, QMap<QDateTime, CandleData> data);
 
 private slots:
