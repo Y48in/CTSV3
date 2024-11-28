@@ -7,6 +7,7 @@
 #include <QTimer>
 #include <QSet>
 #include <QHash>
+#include <set>
 
 #include "Timeframe.h"
 #include "logger.h"
@@ -45,14 +46,16 @@ public:
     void setIsInitialized(bool newIsInitialized);
 
     bool hasUpperResistance(quint32 targetSliderWindowSize) const;
-    CandleData upperResistanceCandle(quint32 targetSliderWindowSize) const;
+    double upperResistanceLine(quint32 targetSliderWindowSize) const;
+    // CandleData upperResistanceCandle(quint32 targetSliderWindowSize) const;
     bool hasLowerSupport(quint32 targetSliderWindowSize) const;
-    CandleData lowerSupportCandle(quint32 targetSliderWindowSize) const;
+    double lowerSupportLine(quint32 targetSliderWindowSize) const;
+    // CandleData lowerSupportCandle(quint32 targetSliderWindowSize) const;
 
     double allTimeHighInProbedCandles() const;
 
-    bool isInsideSupportLevel(quint32 targetSliderWindowSize, CandleData smallerTimeframeCandle) const;
-    bool isInsideResistanceLevel(quint32 targetSliderWindowSize, CandleData smallerTimeframeCandle) const;
+    // bool isInsideSupportLevel(quint32 targetSliderWindowSize, CandleData smallerTimeframeCandle) const;
+    // bool isInsideResistanceLevel(quint32 targetSliderWindowSize, CandleData smallerTimeframeCandle) const;
 
     bool isTrendRising(quint32 targetSliderWindowSize) const;
     bool isTrendFalling(quint32 targetSliderWindowSize) const;
@@ -63,6 +66,8 @@ public:
     const QMap<QDateTime, ObserverData> & observerData() const;
 
     void setBatchFetchCandleCount(quint32 newBatchFetchCandleCount);
+
+    void checkSmallerCandleClosedOnOppositeSide(const QDateTime &smallerCandleOpenTime, const CandleData &smallerCandleData);
 
 signals:
     void initialized();
@@ -92,14 +97,13 @@ private:
     QDateTime m_lastOpenCandleTime;
     QDateTime fetchTime;
     quint32 m_totalWorkingCandleCount {500};
-    bool m_isFirstSuccessfulFetch {true};
     quint32 m_batchFetchCandleCount {1000};
     struct ResistanceSupportLevelDetails {
         // for extra information only. not used in decision making
         bool isSupport;
-        QSet<QDateTime> correspondingCandleTimes;
+        std::set<QDateTime> correspondingCandleTimes;
         QDateTime lastCandleTime;
-        quint8 numberOfClosedCandlesOnOppositeSide {0};
+        quint8 numberOfSmallerClosedCandlesOnOppositeSide {0};
         CandleData lastCandle;
     };
     class SliderTrendDetector
@@ -175,6 +179,9 @@ private:
         QScopedPointer<SliderTrendDetector> trendDetector {new SliderTrendDetector};
     };
     QHash<quint32, QSharedPointer<SliderProcessor> > sliders;
+    void insertLevel(const SliderProcessor &sliderData, QMap<ReliableDouble, ResistanceSupportLevelDetails> &levelsHash, QHash<QDateTime, ReliableDouble> &timeToLevelsHash, QDateTime levelLastTriggerTime, const CandleData &lastCandle, bool isSupport);
+    void transferLevel(const SliderProcessor &sliderData, QMap<ReliableDouble, ResistanceSupportLevelDetails> &fromLevelHash, QHash<QDateTime, ReliableDouble> &fromTimeToLevelHash, QMap<ReliableDouble, ResistanceSupportLevelDetails>::iterator fromIt
+                       , QMap<ReliableDouble, ResistanceSupportLevelDetails> &toLevelHash, QHash<QDateTime, ReliableDouble> &toTimeToLevelHash, bool isEndTargetSupport);
     inline void removeFirstEntry();
     double m_allTimeHighInProbedCandles {0};
 

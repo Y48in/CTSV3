@@ -5,7 +5,7 @@ import ctsClient_qml 1.0
 
 Window {
     id: window
-    width: 640
+    width: 1400
     height: 480
     visible: true
     title: qsTr("CTS")

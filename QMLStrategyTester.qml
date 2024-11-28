@@ -90,7 +90,7 @@ Item {
                         }
                         TextField {
                             id: pairBaseTF
-                            text: "BTC"
+                            text: "ETH"
                             onEditingFinished: {
                                 if(pairQuoteTF.length == 0)
                                     return
@@ -159,7 +159,7 @@ Item {
                 }
                 TextField {
                     Layout.minimumWidth: dateTimeMetric.width
-                    text: "2024-08-01T00:00:00"
+                    text: "2024-09-15T00:00:00"
                     onEditingFinished: {
                         let parsedDate = new Date(text) // ISO 8601 format
                         StrategyTester.simulationEarliestTime = parsedDate
@@ -175,7 +175,7 @@ Item {
                 }
                 TextField {
                     Layout.minimumWidth: dateTimeMetric.width
-                    text: "2024-11-21T00:00:00"
+                    text: "2024-11-28T00:00:00"
                     onEditingFinished: {
                         let parsedDate = new Date(text) // ISO 8601 format
                         StrategyTester.simulationEndTime = parsedDate
@@ -192,7 +192,7 @@ Item {
                 TextField {
                     id: startTimeTF
                     Layout.minimumWidth: dateTimeMetric.width
-                    text: "2024-10-05T00:00:00"
+                    text: "2024-11-24T00:00:00"
                     onEditingFinished: {
                         let parsedDate = new Date(text) // ISO 8601 format
                         StrategyTester.simulationStartTime = parsedDate
@@ -209,7 +209,7 @@ Item {
                 TextField {
                     id: nextStopTimeTF
                     Layout.minimumWidth: dateTimeMetric.width
-                    text: "2024-10-05T00:00:00"
+                    text: "2024-11-24T00:00:00"
                     onEditingFinished: {
                         let parsedDate = new Date(text) // ISO 8601 format
                         StrategyTester.simulationNextStopTime = parsedDate

@@ -20,7 +20,7 @@ qt_add_executable(ctsServer
 qt_add_qml_module(ctsServer
     URI ctsServer_qml
     VERSION 1.0
-    QML_FILES
+    # QML_FILES
     SOURCES bingx.h bingx.cpp
     SOURCES BrokerType.h
     SOURCES MarketType.h
@@ -75,10 +75,12 @@ qt_add_qml_module(ctsServer
     SOURCES ICandleModule.h
     SOURCES channelobserver.h channelobserver.cpp
     SOURCES ctstester.h ctstester.cpp
-    SOURCES pivotstrategy.h pivotstrategy.cpp
+    SOURCES supportresistlevelv2.h supportresistlevelv2.cpp
     SOURCES pivotobserver.h pivotobserver.cpp
     SOURCES CandlePricePointCalculationMethod.h
     SOURCES candleholder.h candleholder.cpp
+    SOURCES planexecutiondetails.h planexecutiondetails.cpp
+    SOURCES strategyprofiler.h strategyprofiler.cpp
 )
 
 qt_add_executable(ctsClient
@@ -143,7 +145,7 @@ qt_add_qml_module(ctsClient
     SOURCES ICandleModule.h
     SOURCES channelobserver.h channelobserver.cpp
     SOURCES ctstester.h ctstester.cpp
-    SOURCES pivotstrategy.h pivotstrategy.cpp
+    SOURCES supportresistlevelv2.h supportresistlevelv2.cpp
     SOURCES pivotobserver.h pivotobserver.cpp
     SOURCES CandlePricePointCalculationMethod.h
     SOURCES candleholder.h candleholder.cpp
@@ -153,6 +155,16 @@ qt_add_qml_module(ctsClient
     SOURCES guicandledata.h guicandledata.cpp
     QML_FILES QMLStrategyTester.qml
     SOURCES strategyprofiler.h strategyprofiler.cpp
+    SOURCES candleobserver.h candleobserver.cpp
+    SOURCES ICandleObserverModule.h
+    SOURCES fvgcandleobservermodule.h fvgcandleobservermodule.cpp
+    SOURCES fvgstrategy.h fvgstrategy.cpp
+    SOURCES candlestickamodulemanager.h candlestickamodulemanager.cpp
+    SOURCES ICandleStickaModule.h
+    SOURCES hammercandlestickamodule.h hammercandlestickamodule.cpp
+    SOURCES morningstarcandlestickamodule.h morningstarcandlestickamodule.cpp
+    SOURCES marubozucandlestickamodule.h marubozucandlestickamodule.cpp
+    SOURCES morningstardojicandlestickamodule.h morningstardojicandlestickamodule.cpp
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

@@ -3,7 +3,7 @@
 #include "strategyprofiler.h"
 #include "wavestrategy.h"
 #include "channelstrategy.h"
-#include "pivotstrategy.h"
+#include "supportresistlevelv2.h"
 
 Manager::Manager(QObject *parent)
     : QObject{parent}
@@ -126,10 +126,10 @@ void Manager::enableStrategy(StrategyType::StrategyTypeEnum strategyType, Broker
         genericInstantiator(channelStrategyRawPtr);
     }
     break;
-    case StrategyType::Pivot:
+    case StrategyType::SupportResistLevelV2:
     {
-        PivotStrategy *pivotStrategyRawPtr = new PivotStrategy;
-        QSharedPointer<PivotStrategy> pivotStrategySptr {pivotStrategyRawPtr, genericDeleter};
+        SupportResistLevelV2 *pivotStrategyRawPtr = new SupportResistLevelV2;
+        QSharedPointer<SupportResistLevelV2> pivotStrategySptr {pivotStrategyRawPtr, genericDeleter};
         strategySptr = pivotStrategySptr;
         genericInstantiator(pivotStrategyRawPtr);
     }

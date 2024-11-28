@@ -1,5 +1,5 @@
 #include "strategytester.h"
-#include "pivotstrategy.h"
+#include "supportresistlevelv2.h"
 #include "strategyprofiler.h"
 
 StrategyTester::StrategyTester(QObject *parent)
@@ -130,9 +130,9 @@ void StrategyTester::startBankingCandles()
     bankedCandles.clear();
     timeframesRequiringCompletion.clear();
     switch (m_strategy) {
-    case StrategyType::Pivot:
+    case StrategyType::SupportResistLevelV2:
     {
-        tempStrategySptr.reset(new PivotStrategy);
+        tempStrategySptr.reset(new SupportResistLevelV2);
     }
     break;
     default:
@@ -147,7 +147,7 @@ void StrategyTester::startBankingCandles()
         qDebug() << QStringLiteral("Getting data for timeframe %1").arg(timeFrameMetaEnum.valueToKey(timeframe));
         auto &bankData = bankedCandles[timeframe];
         bankData.fetchTime = m_simulationEarliestTime;
-        bankData.fetchTimer->setInterval(3000);
+        bankData.fetchTimer->setInterval(10000);
         QObject::connect(bankData.fetchTimer.get(), &QTimer::timeout, this, [=, this]() {
             requestMissingCandleData(timeframe);
         });
@@ -173,9 +173,9 @@ void StrategyTester::startSimulation()
 {
     setCurrentSimulationTime(m_simulationStartTime);
     switch (m_strategy) {
-    case StrategyType::Pivot:
+    case StrategyType::SupportResistLevelV2:
     {
-        m_strategyModule.reset(new PivotStrategy);
+        m_strategyModule.reset(new SupportResistLevelV2);
         QObject::connect(m_strategyModule.get(), &StrategyModuleBase::newProfitPlan, this, [=, this](QSharedPointer<ProfitPlan> profitPlan) {
             StrategyProfiler::instance()->onNewProfitPlan(m_strategy, m_broker, m_environment, m_market, m_pair, profitPlan);
         });
@@ -196,6 +196,8 @@ void StrategyTester::startSimulation()
         QObject *strategyAsQObject = qobject_cast<QObject *>(m_strategyModule.get());
         candleRawPtr->setCandleRequestCallback([=, this](Timeframe::TimeframeEnum timeframe, QDateTime startTimeInp, QDateTime endTimeInp) {
             QTimer::singleShot(0, strategyAsQObject, [=, this]() {
+                // qDebug() << "timeframe: " << timeframe;
+                // qDebug() << "requested " << startTimeInp << " to " << endTimeInp;
                 QDateTime startTime = startTimeInp, endTime = endTimeInp;
                 auto applyBounds = [=, this](QDateTime &targetDateTime) {
                     if(targetDateTime < m_simulationEarliestTime)
@@ -213,6 +215,10 @@ void StrategyTester::startSimulation()
                     const auto &candleData = i.value();
                     data.insert(candleOpenTime, candleData);
                 }
+                // qDebug() << "targetCandles first key: " << targetCandles.firstKey();
+                // qDebug() << "data size: " << data.size();
+                // qDebug() << "sent" << startTime << "to" << endTime;
+                // return;
                 candleRawPtr->candleHistoryDataReceived(CandleID {m_pair, timeframe}, data);
             });
         });
