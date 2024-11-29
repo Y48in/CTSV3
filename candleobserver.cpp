@@ -81,7 +81,11 @@ bool CandleObserver::addNewCandle(const QDateTime &candleOpenTime, const CandleD
         if(!lastOpenCandleValid)
         {
             m_lastOpenCandleTime = candleOpenTime;
-            lastOpenCandleValid = true;
+            // lastOpenCandleValid = true;
+            m_sourceCandles.insert(m_lastOpenCandleTime, m_lastOpenCandleData);
+            if(m_sourceCandles.size() > m_totalWorkingCandleCount)
+                removeFirstEntry();
+            processLastCandleData();
         }
     }
     else if(thisIntervalMS < 2.5*Timeframe::getCandleIntervalMS(m_timeframe))

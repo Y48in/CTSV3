@@ -227,6 +227,7 @@ void StrategyTester::startSimulation()
                 auto &targetCandles = bankedCandles[timeframe].candles;
                 for(auto i = targetCandles.lowerBound(startTime), end = targetCandles.upperBound(endTime); i != end; ++i)
                 {
+                    bankedCandles[timeframe].currentIterator = targetCandles.constFind(i.key());
                     const auto &candleOpenTime = i.key();
                     const auto &candleData = i.value();
                     data.insert(candleOpenTime, candleData);
@@ -281,18 +282,12 @@ void StrategyTester::advanceByOneSmallestCandle()
         // m_currentCandleTimeframe = timeframe;
         auto &targetBank = i.value();
         if(*m_currentSimulationTime < targetBank.currentIterator.key().addMSecs(Timeframe::getCandleIntervalMS(timeframe)))
-            break;
-        while(targetBank.currentIterator != targetBank.candles.cend() && *m_currentSimulationTime > targetBank.currentIterator.key().addMSecs(Timeframe::getCandleIntervalMS(timeframe)))
+            continue;
+        while(targetBank.currentIterator != targetBank.candles.cend() && *m_currentSimulationTime >= targetBank.currentIterator.key())
         {
             const auto &currentCandle = targetBank.currentIterator.value();
             // m_currentCandleData = currentCandle;
             // m_currentCandleOpenTime = targetBank.currentIterator.key();
-            if(candleRawPtr)
-            {
-                static QMetaEnum timeFrameMetaEnum = QMetaEnum::fromType<Timeframe::TimeframeEnum>();
-                // qDebug() << QStringLiteral("Feeding timeframe %1 candleTime %2").arg(timeFrameMetaEnum.valueToKey(timeframe), m_currentCandleOpenTime.toString("yyyy-MM-dd hh:mm:ss"));
-                candleRawPtr->onNewCandle(timeframe, QSharedPointer<CandleData> {new CandleData(currentCandle)});
-            }
             if(tradeRawPtr && timeframe == bankedCandles.firstKey())
             {
                 QSharedPointer<NewTradeReport> tradeReport {new NewTradeReport};
@@ -310,6 +305,12 @@ void StrategyTester::advanceByOneSmallestCandle()
                     tradeReport->price = currentCandle.openPrice +j/step*distance;
                     tradeRawPtr->onNewTrade(tradeReport);
                 }
+            }
+            if(candleRawPtr)
+            {
+                static QMetaEnum timeFrameMetaEnum = QMetaEnum::fromType<Timeframe::TimeframeEnum>();
+                // qDebug() << QStringLiteral("Feeding timeframe %1 candleTime %2").arg(timeFrameMetaEnum.valueToKey(timeframe), m_currentCandleOpenTime.toString("yyyy-MM-dd hh:mm:ss"));
+                candleRawPtr->onNewCandle(timeframe, QSharedPointer<CandleData> {new CandleData(currentCandle)});
             }
             // if(activePlanExecutionDetails && i == bankedCandles.begin() && tradeRawPtr)
             // {
@@ -352,6 +353,12 @@ void StrategyTester::advanceByOneSmallestCandle()
             // }
             ++targetBank.currentIterator;
         }
+        // const auto &currentIt = targetBank.currentIterator;
+        // const auto &lastkey = targetBank.candles.lastKey();
+        // const auto &last = targetBank.candles.last();
+        // const auto &currsim = *m_currentSimulationTime;
+        // const auto &curritkey = targetBank.currentIterator.key();
+        // const auto &mm = targetBank.currentIterator.key().addMSecs(Timeframe::getCandleIntervalMS(timeframe));
     }
     if(*m_currentSimulationTime >= m_simulationEndTime
         || *m_currentSimulationTime >= m_simulationNextStopTime)

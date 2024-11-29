@@ -35,8 +35,8 @@ private:
     QSharedPointer<ProfitPlan> activeProfitPlan;
     void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen, QDateTime creationTime);
 
-    Timeframe::TimeframeEnum m_bigTimeframe {Timeframe::Hour2};
-    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min5};
+    Timeframe::TimeframeEnum m_bigTimeframe {Timeframe::Hour4};
+    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min15};
 
     bool m_hasCandleStickaInPreviousCandle {false};
     double m_nextStopLossPrice {-1};
@@ -44,6 +44,7 @@ private:
     double m_entryPrice;
     double m_tpPrice;
     double m_stopLossPrice;
+    bool m_tpReached {false};
 };
 
 #endif // FVGSTRATEGY_H

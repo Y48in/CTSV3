@@ -19,7 +19,8 @@ public:
         Marubozu,
         Harami,
         HaramiCross,
-        Engulfing
+        Engulfing,
+        BodyConfirmation,
     };
     Q_ENUM(CandleStickaModuleTypeEnum)
 };

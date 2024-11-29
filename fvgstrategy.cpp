@@ -8,6 +8,7 @@
 #include "haramicandlestickamodule.h"
 #include "haramicrosscandlestickamodule.h"
 #include "engulfingcandlestickamodule.h"
+#include "bodyconfirmationcandlestickamodule.h"
 
 FVGStrategy::FVGStrategy(QObject *parent)
     : StrategyModuleBase{parent}
@@ -76,7 +77,46 @@ FVGStrategy::FVGStrategy(QObject *parent)
             // enable engulfing
             EngulfingCandleStickaModule *engulfing {new EngulfingCandleStickaModule};
             candleStickaModuleManager->setModule(engulfing->moduleType(), QSharedPointer<ICandleStickaModule>(engulfing));
+            // enable engulfing
+            BodyConfirmationCandleStickaModule *bodyConfirmation {new BodyConfirmationCandleStickaModule};
+            candleStickaModuleManager->setModule(bodyConfirmation->moduleType(), QSharedPointer<ICandleStickaModule>(bodyConfirmation));
         }
+
+        {
+            initializeForTimeframe(Timeframe::Hour2);
+            auto &targetSmallObserver = m_observers[Timeframe::Hour2];
+            targetSmallObserver->setTotalWorkingCandleCount(200);
+            // enable FVG
+            FVGCandleObserverModule *smallTimeframeFVGModule {new FVGCandleObserverModule};
+            targetSmallObserver->setObserverModule(smallTimeframeFVGModule->moduleType(), QSharedPointer<ICandleObserverModule>(smallTimeframeFVGModule));
+        }
+
+        // {
+        //     initializeForTimeframe(Timeframe::Hour1);
+        //     auto &targetSmallObserver = m_observers[Timeframe::Hour1];
+        //     targetSmallObserver->setTotalWorkingCandleCount(200);
+        //     // enable FVG
+        //     FVGCandleObserverModule *smallTimeframeFVGModule {new FVGCandleObserverModule};
+        //     targetSmallObserver->setObserverModule(smallTimeframeFVGModule->moduleType(), QSharedPointer<ICandleObserverModule>(smallTimeframeFVGModule));
+        // }
+
+        // {
+        //     initializeForTimeframe(Timeframe::Min30);
+        //     auto &targetSmallObserver = m_observers[Timeframe::Min30];
+        //     targetSmallObserver->setTotalWorkingCandleCount(200);
+        //     // enable FVG
+        //     FVGCandleObserverModule *smallTimeframeFVGModule {new FVGCandleObserverModule};
+        //     targetSmallObserver->setObserverModule(smallTimeframeFVGModule->moduleType(), QSharedPointer<ICandleObserverModule>(smallTimeframeFVGModule));
+        // }
+
+        // {
+        //     initializeForTimeframe(Timeframe::Min15);
+        //     auto &targetSmallObserver = m_observers[Timeframe::Min15];
+        //     targetSmallObserver->setTotalWorkingCandleCount(200);
+        //     // enable FVG
+        //     FVGCandleObserverModule *smallTimeframeFVGModule {new FVGCandleObserverModule};
+        //     targetSmallObserver->setObserverModule(smallTimeframeFVGModule->moduleType(), QSharedPointer<ICandleObserverModule>(smallTimeframeFVGModule));
+        // }
     });
 }
 
@@ -94,6 +134,9 @@ QSet<Timeframe::TimeframeEnum> FVGStrategy::requiredCandleSubscriptionTimeframes
 {
     QSet<Timeframe::TimeframeEnum> timeframes;
     timeframes.insert(m_bigTimeframe);
+    timeframes.insert(Timeframe::Hour2);
+    // timeframes.insert(Timeframe::Hour1);
+    // timeframes.insert(Timeframe::Min30);
     timeframes.insert(m_smallTimeframe);
     return timeframes;
 }
@@ -137,20 +180,20 @@ void FVGStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         m_isInPosition = false;
         return;
     }
-    if(price >= m_tpPrice)
-    {
-        qDebug() << QStringLiteral("----------Selling %1 tp 100%----------").arg(m_pair.toString());
-        qDebug() << "price :" << price;
-        qDebug() << "m_entryPrice :" << m_entryPrice;
-        qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
-        qDebug() << "m_tpPrice :" << m_tpPrice;
-        activeProfitPlan->setCurrentTimeBeforeCommands(newTrade->time);
-        activeProfitPlan->setCurrentPriceBeforeCommands(m_tpPrice);
-        activeProfitPlan->pullOut(1);
-        activeProfitPlan->finish();
-        m_isInPosition = false;
-        return;
-    }
+    // if(price >= m_tpPrice)
+    // {
+    //     qDebug() << QStringLiteral("----------Selling %1 tp 100%----------").arg(m_pair.toString());
+    //     qDebug() << "price :" << price;
+    //     qDebug() << "m_entryPrice :" << m_entryPrice;
+    //     qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
+    //     qDebug() << "m_tpPrice :" << m_tpPrice;
+    //     activeProfitPlan->setCurrentTimeBeforeCommands(newTrade->time);
+    //     activeProfitPlan->setCurrentPriceBeforeCommands(m_tpPrice);
+    //     activeProfitPlan->pullOut(1);
+    //     activeProfitPlan->finish();
+    //     m_isInPosition = false;
+    //     return;
+    // }
 }
 
 void FVGStrategy::processEntry()
@@ -158,42 +201,81 @@ void FVGStrategy::processEntry()
     if(!observersRequiringInitialization.isEmpty())
         return;
     if(m_isInPosition)
+    {
+        const auto &smallObserver = *m_observers[m_smallTimeframe];
+        const auto &candles = smallObserver.sourceCandles();
+
         return;
+    }
     const auto &bigObserver = *m_observers[m_bigTimeframe];
     const auto &smallObserver = *m_observers[m_smallTimeframe];
     auto bigTimeframeFVGModule = bigObserver.getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
+    auto small4TimeframeFVGModule = (*m_observers[Timeframe::Hour2]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
+    // auto small3TimeframeFVGModule = (*m_observers[Timeframe::Hour1]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
+    // auto small2TimeframeFVGModule = (*m_observers[Timeframe::Min30]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
+    // auto small1TimeframeFVGModule = (*m_observers[Timeframe::Min15]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
+    auto smallTimeframeFVGModule = smallObserver.getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
     // must have green level in big timeframe
-    if(bigTimeframeFVGModule->greenLevels().isEmpty())
+    // if(bigTimeframeFVGModule->greenLevels().isEmpty() && small4TimeframeFVGModule->greenLevels().isEmpty())
+    //     return;
+    FVGCandleObserverModule::FVGLevel highestGreenLevel;
+    bool found {false};
+    if(!bigTimeframeFVGModule->greenLevels().isEmpty())
+    {
+        highestGreenLevel = bigTimeframeFVGModule->greenLevels().last();
+        found = true;
+    }
+    else if(!small4TimeframeFVGModule->greenLevels().isEmpty())
+    {
+        if(!found)
+        {
+            highestGreenLevel = small4TimeframeFVGModule->greenLevels().last();
+            found = true;
+        }
+        // else if(highestGreenLevel.topLevel < small4TimeframeFVGModule->greenLevels().last().topLevel)
+        //     highestGreenLevel = small4TimeframeFVGModule->greenLevels().last();
+    }
+    if(!found)
         return;
-    // check each candlesticka separately and only if one of them intersects with the green fvg level, proceed
-    const auto &highestGreenLevel = bigTimeframeFVGModule->greenLevels().last();
-    double highestAllowedBuyThreshold = (1+0.003)*highestGreenLevel.topLevel;
+    double highestAllowedBuyThreshold = (1+0.002)*(highestGreenLevel.topLevel);
     double lowestAllowedBuyThreshold = highestGreenLevel.botLevel;
     double lowestShadow {-1};
+    const auto &currentCandle = smallObserver.sourceCandles().last();
+    const auto &currentTime = smallObserver.sourceCandles().lastKey();
+    // check each candlesticka separately and only if one of them intersects with the green fvg level, proceed
+    auto checkPosition = [&](quint32 numberOfLastCandles) -> bool {
+        if(numberOfLastCandles == 0)
+            return false;
+        bool result {false};
+        const auto &smallTimeframeCandles = smallObserver.sourceCandles();
+        for(auto i = std::prev(smallTimeframeCandles.cend(), 1), end = std::prev(smallTimeframeCandles.cend(), numberOfLastCandles+1); i != end; --i)
+        {
+            const auto &candleTime = i.key();
+            const auto &candleData = i.value();
+            if(candleData.lowestPrice < lowestAllowedBuyThreshold && candleData.highestPrice > highestAllowedBuyThreshold
+                || (candleData.lowestPrice < highestAllowedBuyThreshold && candleData.lowestPrice > lowestAllowedBuyThreshold)
+                || (candleData.highestPrice < highestAllowedBuyThreshold && candleData.highestPrice > lowestAllowedBuyThreshold))
+                result = true;
+            if(lowestShadow < 0)
+                lowestShadow = candleData.lowestPrice;
+            else
+                lowestShadow = std::min(lowestShadow, candleData.lowestPrice);
+        }
+        return result;
+    };
     auto smallTimeframeCandleStickaModuleManager = smallObserver.getObserverModule(CandleObserverModuleType::CandleStickaModuleManager).dynamicCast<CandleStickaModuleManager>();
     bool atLeastOneIsFound = [&]() -> bool {
-        auto checkPosition = [&](quint32 numberOfLastCandles) -> bool {
-            if(numberOfLastCandles == 0)
-                return false;
-            bool result {false};
-            const auto &smallTimeframeCandles = smallObserver.sourceCandles();
-            for(auto i = std::prev(smallTimeframeCandles.cend(), 1), end = std::prev(smallTimeframeCandles.cend(), numberOfLastCandles+1); i != end; --i)
-            {
-                const auto &candleTime = i.key();
-                const auto &candleData = i.value();
-                if(candleData.lowestPrice < lowestAllowedBuyThreshold && candleData.highestPrice > highestAllowedBuyThreshold
-                    || (candleData.lowestPrice < highestAllowedBuyThreshold && candleData.lowestPrice > lowestAllowedBuyThreshold)
-                    || (candleData.highestPrice < highestAllowedBuyThreshold && candleData.highestPrice > lowestAllowedBuyThreshold))
-                    result = true;
-                if(lowestShadow < 0)
-                    lowestShadow = candleData.lowestPrice;
-                else
-                    lowestShadow = std::min(lowestShadow, candleData.lowestPrice);
-            }
-            return result;
-        };
+        int asd{0};
         auto checkModule = [&](ICandleStickaModule *module) -> bool {
-            return module->isPatternDetected() && module->side() == OrderSide::Buy && checkPosition(module->minRequiredCandles());
+            auto result = module->isPatternDetected() && module->side() == OrderSide::Buy && checkPosition(module->minRequiredCandles());
+            if(result)
+            {
+                qDebug() << m_pair.toString();
+                qDebug() << currentTime;
+                qDebug() << static_cast<CandleStickaModuleType::CandleStickaModuleTypeEnum>(asd);
+            }
+            ++asd;
+            return result;
         };
         auto hammer = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::Hammer);
         auto morningStar = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::MorningStar);
@@ -202,45 +284,52 @@ void FVGStrategy::processEntry()
         auto harami = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::Harami);
         auto haramiCross = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::HaramiCross);
         auto engulfing = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::Engulfing);
-        return checkModule(hammer.get()) || checkModule(morningStar.get()) || checkModule(morningStarDoji.get()) || checkModule(marubozu.get()) || checkModule(harami.get()) || checkModule(haramiCross.get()) || checkModule(engulfing.get());
+        auto bodyConfirmation = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::BodyConfirmation);
+        return checkModule(hammer.get()) || checkModule(morningStar.get()) || checkModule(morningStarDoji.get()) || checkModule(marubozu.get()) || checkModule(harami.get()) || checkModule(haramiCross.get()) || checkModule(engulfing.get()) || checkModule(bodyConfirmation.get());
     }();
-    const auto &currentCandle = smallObserver.sourceCandles().last();
-    const auto &currentTime = smallObserver.sourceCandles().lastKey();
     auto applyNewStickaProcessing = [&]() {
-        // m_hasCandleStickaInPreviousCandle = atLeastOneIsFound;
-        m_hasCandleStickaInPreviousCandle = true;
+        m_hasCandleStickaInPreviousCandle = atLeastOneIsFound;
         m_nextStopLossPrice = (1-0.005)*lowestShadow;
     };
-    // current candle must be a good green one
-    auto checkGreenBodiedCandle = [&](const CandleData &candleData) -> bool {
-        if(candleData.closePrice < candleData.openPrice)
-            return false;
-        double body = candleData.closePrice - candleData.openPrice;
-        double height = candleData.highestPrice - candleData.lowestPrice;
-        if(body/height < 0.5)
-            return false;
-        return true;
-    };
-    if(!checkGreenBodiedCandle(currentCandle))
-        return;
     // must have seen sticka in previous candle
-    if(!m_hasCandleStickaInPreviousCandle)
-    {
-        applyNewStickaProcessing();
+    // if(!m_hasCandleStickaInPreviousCandle)
+    // {
+    //     applyNewStickaProcessing();
+    //     return;
+    // }
+    // // current candle must be a good green one
+    // auto checkGreenBodiedCandle = [&](const CandleData &candleData) -> bool {
+    //     if(candleData.closePrice < candleData.openPrice)
+    //         return false;
+    //     double body = candleData.closePrice - candleData.openPrice;
+    //     double height = candleData.highestPrice - candleData.lowestPrice;
+    //     if(body/height < 0.5)
+    //         return false;
+    //     return true;
+    // };
+    // if(!checkGreenBodiedCandle(currentCandle))
+    //     return;
+    if(!atLeastOneIsFound)
         return;
-    }
     // set tp and stoploss
     if(m_nextStopLossPrice < 0)
     {
         applyNewStickaProcessing();
         return;
     }
-    m_stopLossPrice = m_nextStopLossPrice;
+    // m_stopLossPrice = m_nextStopLossPrice;
+    m_stopLossPrice = (1-0.002)*lowestAllowedBuyThreshold;
     double currentPrice = currentCandle.closePrice;
     m_entryPrice = currentPrice;
-    // auto smallTimeframeFVGModule = smallObserver.getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
-    // m_tpPrice = smallTimeframeFVGModule->redLevels().isEmpty() ? (1+0.005)*m_entryPrice : smallTimeframeFVGModule->redLevels().first().botLevel;
-    m_tpPrice = bigTimeframeFVGModule->redLevels().isEmpty() ? (1+0.005)*m_entryPrice : bigTimeframeFVGModule->redLevels().first().botLevel;
+    m_tpPrice = !bigTimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*bigTimeframeFVGModule->redLevels().first().botLevel
+                : !small4TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small4TimeframeFVGModule->redLevels().first().botLevel
+                // : !small3TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small3TimeframeFVGModule->redLevels().first().botLevel
+                // : !small2TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small2TimeframeFVGModule->redLevels().first().botLevel
+                // : !smallTimeframeFVGModule->redLevels().isEmpty() ? (1-0.000)*smallTimeframeFVGModule->redLevels().first().botLevel
+                : -1;
+    if(m_tpPrice < 0)
+        return;
+    // m_tpPrice = m_entryPrice + (2)*(m_entryPrice - m_stopLossPrice);
     // get at least a minimum amount of tp
     double projectedIncome = (m_tpPrice-m_entryPrice)/m_entryPrice;
     if(projectedIncome < 0.004)
@@ -249,6 +338,7 @@ void FVGStrategy::processEntry()
         return;
     }
     m_isInPosition = true;
+    m_tpReached = false;
     createNewProfitPlan(MarketStatus::Rising, projectedIncome, false, currentTime);
     activeProfitPlan->setCurrentTimeBeforeCommands(currentTime);
     activeProfitPlan->setCurrentPriceBeforeCommands(currentPrice);
