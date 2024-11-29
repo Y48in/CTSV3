@@ -16,7 +16,10 @@ public:
         Hammer,
         MorningStar,
         MorningStarDoji,
-        Marubozu
+        Marubozu,
+        Harami,
+        HaramiCross,
+        Engulfing
     };
     Q_ENUM(CandleStickaModuleTypeEnum)
 };
@@ -30,6 +33,7 @@ public:
     virtual void checkPattern(const QMap<QDateTime, CandleData> &candlesToCheck) = 0;
     virtual bool isPatternDetected() const = 0;
     virtual OrderSide::OrderSideEnum side() const = 0;
+    virtual quint32 minRequiredCandles() const = 0;
 };
 
 #endif // ICANDLESTICKAMODULE_H

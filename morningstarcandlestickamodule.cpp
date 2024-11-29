@@ -59,3 +59,8 @@ OrderSide::OrderSideEnum MorningStarCandleStickaModule::side() const
 {
     return m_side;
 }
+
+quint32 MorningStarCandleStickaModule::minRequiredCandles() const
+{
+    return 3;
+}

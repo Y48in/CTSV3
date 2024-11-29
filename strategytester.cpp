@@ -1,6 +1,7 @@
 #include "strategytester.h"
 #include "supportresistlevelv2.h"
 #include "strategyprofiler.h"
+#include "fvgstrategy.h"
 
 StrategyTester::StrategyTester(QObject *parent)
     : QObject{parent}
@@ -135,6 +136,11 @@ void StrategyTester::startBankingCandles()
         tempStrategySptr.reset(new SupportResistLevelV2);
     }
     break;
+    case StrategyType::FVG:
+    {
+        tempStrategySptr.reset(new FVGStrategy);
+    }
+    break;
     default:
         return;
     }
@@ -176,6 +182,16 @@ void StrategyTester::startSimulation()
     case StrategyType::SupportResistLevelV2:
     {
         m_strategyModule.reset(new SupportResistLevelV2);
+        QObject::connect(m_strategyModule.get(), &StrategyModuleBase::newProfitPlan, this, [=, this](QSharedPointer<ProfitPlan> profitPlan) {
+            StrategyProfiler::instance()->onNewProfitPlan(m_strategy, m_broker, m_environment, m_market, m_pair, profitPlan);
+        });
+        m_strategyModule->setCustomDateTime(m_currentSimulationTime);
+        setStrategyInitialized(false);
+    }
+    break;
+    case StrategyType::FVG:
+    {
+        m_strategyModule.reset(new FVGStrategy);
         QObject::connect(m_strategyModule.get(), &StrategyModuleBase::newProfitPlan, this, [=, this](QSharedPointer<ProfitPlan> profitPlan) {
             StrategyProfiler::instance()->onNewProfitPlan(m_strategy, m_broker, m_environment, m_market, m_pair, profitPlan);
         });

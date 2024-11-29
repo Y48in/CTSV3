@@ -14,6 +14,7 @@ public:
     void checkPattern(const QMap<QDateTime, CandleData> &candlesToCheck);
     bool isPatternDetected() const;
     OrderSide::OrderSideEnum side() const;
+    quint32 minRequiredCandles() const;
 
 private:
     bool m_isDetectedOnLastCandle {false};

@@ -13,7 +13,8 @@ public:
     enum StrategyTypeEnum {
         Wave,
         Channel,
-        SupportResistLevelV2
+        SupportResistLevelV2,
+        FVG
     };
     Q_ENUM(StrategyTypeEnum)
 

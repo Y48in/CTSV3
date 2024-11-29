@@ -165,6 +165,9 @@ qt_add_qml_module(ctsClient
     SOURCES morningstarcandlestickamodule.h morningstarcandlestickamodule.cpp
     SOURCES marubozucandlestickamodule.h marubozucandlestickamodule.cpp
     SOURCES morningstardojicandlestickamodule.h morningstardojicandlestickamodule.cpp
+    SOURCES haramicandlestickamodule.h haramicandlestickamodule.cpp
+    SOURCES haramicrosscandlestickamodule.h haramicrosscandlestickamodule.cpp
+    SOURCES engulfingcandlestickamodule.h engulfingcandlestickamodule.cpp
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.

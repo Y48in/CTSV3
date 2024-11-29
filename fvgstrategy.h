@@ -28,6 +28,22 @@ public:
 
 private:
     std::function<void (Timeframe::TimeframeEnum, QDateTime, QDateTime)> candleRequestCallback;
+    quint32 candleDataRequestBatchMax;
+    QMap<Timeframe::TimeframeEnum, QSharedPointer<CandleObserver> > m_observers;
+    QSet<Timeframe::TimeframeEnum> observersRequiringInitialization;
+    void processEntry();
+    QSharedPointer<ProfitPlan> activeProfitPlan;
+    void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen, QDateTime creationTime);
+
+    Timeframe::TimeframeEnum m_bigTimeframe {Timeframe::Hour2};
+    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min5};
+
+    bool m_hasCandleStickaInPreviousCandle {false};
+    double m_nextStopLossPrice {-1};
+    bool m_isInPosition {false};
+    double m_entryPrice;
+    double m_tpPrice;
+    double m_stopLossPrice;
 };
 
 #endif // FVGSTRATEGY_H

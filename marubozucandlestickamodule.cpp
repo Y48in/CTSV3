@@ -45,3 +45,8 @@ OrderSide::OrderSideEnum MarubozuCandleStickaModule::side() const
 {
     return m_side;
 }
+
+quint32 MarubozuCandleStickaModule::minRequiredCandles() const
+{
+    return 1;
+}

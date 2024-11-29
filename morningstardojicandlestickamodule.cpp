@@ -58,3 +58,8 @@ OrderSide::OrderSideEnum MorningStarDojiCandleStickaModule::side() const
 {
     return m_side;
 }
+
+quint32 MorningStarDojiCandleStickaModule::minRequiredCandles() const
+{
+    return 3;
+}

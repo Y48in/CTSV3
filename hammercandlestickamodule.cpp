@@ -46,3 +46,8 @@ OrderSide::OrderSideEnum HammerCandleStickaModule::side() const
 {
     return m_side;
 }
+
+quint32 HammerCandleStickaModule::minRequiredCandles() const
+{
+    return 2;
+}
