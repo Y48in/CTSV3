@@ -204,7 +204,28 @@ void FVGStrategy::processEntry()
     {
         const auto &smallObserver = *m_observers[m_smallTimeframe];
         const auto &candles = smallObserver.sourceCandles();
-
+        const auto &lastCandle = candles.last();
+        if(!m_tpReached)
+        {
+            if(lastCandle.highestPrice > m_tpPrice)
+            {
+                m_tpReached = true;
+            }
+        }
+        if(m_tpReached)
+        {
+            if(m_tpPrice < 0)
+            {
+                const auto &bigObserver = *m_observers[Timeframe::Hour2];
+                const auto &candles = bigObserver.sourceCandles();
+                const auto &lastCandle = candles.last();
+                m_stopLossPrice = lastCandle.lowestPrice;
+            }
+            else
+            {
+                m_stopLossPrice = lastCandle.lowestPrice;
+            }
+        }
         return;
     }
     const auto &bigObserver = *m_observers[m_bigTimeframe];
@@ -284,13 +305,13 @@ void FVGStrategy::processEntry()
         auto harami = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::Harami);
         auto haramiCross = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::HaramiCross);
         auto engulfing = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::Engulfing);
-        auto bodyConfirmation = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::BodyConfirmation);
-        return checkModule(hammer.get()) || checkModule(morningStar.get()) || checkModule(morningStarDoji.get()) || checkModule(marubozu.get()) || checkModule(harami.get()) || checkModule(haramiCross.get()) || checkModule(engulfing.get()) || checkModule(bodyConfirmation.get());
+        // auto bodyConfirmation = smallTimeframeCandleStickaModuleManager->getModule(CandleStickaModuleType::BodyConfirmation);
+        return checkModule(hammer.get()) || checkModule(morningStar.get()) || checkModule(morningStarDoji.get()) || checkModule(marubozu.get()) || checkModule(harami.get()) || checkModule(haramiCross.get()) || checkModule(engulfing.get())/* || checkModule(bodyConfirmation.get())*/;
     }();
-    auto applyNewStickaProcessing = [&]() {
-        m_hasCandleStickaInPreviousCandle = atLeastOneIsFound;
-        m_nextStopLossPrice = (1-0.005)*lowestShadow;
-    };
+    // auto applyNewStickaProcessing = [&]() {
+    //     m_hasCandleStickaInPreviousCandle = atLeastOneIsFound;
+    //     m_nextStopLossPrice = (1-0.005)*lowestShadow;
+    // };
     // must have seen sticka in previous candle
     // if(!m_hasCandleStickaInPreviousCandle)
     // {
@@ -311,39 +332,49 @@ void FVGStrategy::processEntry()
     //     return;
     if(!atLeastOneIsFound)
         return;
-    // set tp and stoploss
-    if(m_nextStopLossPrice < 0)
-    {
-        applyNewStickaProcessing();
-        return;
-    }
+    // // set tp and stoploss
+    // if(m_nextStopLossPrice < 0)
+    // {
+    //     return;
+    // }
     // m_stopLossPrice = m_nextStopLossPrice;
-    m_stopLossPrice = (1-0.002)*lowestAllowedBuyThreshold;
+    lowestShadow = -1;
+    checkPosition(2);
+    m_stopLossPrice = std::min((1-0.005)*lowestAllowedBuyThreshold, (1-0.01)*lowestShadow);
     double currentPrice = currentCandle.closePrice;
     m_entryPrice = currentPrice;
-    m_tpPrice = !bigTimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*bigTimeframeFVGModule->redLevels().first().botLevel
-                : !small4TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small4TimeframeFVGModule->redLevels().first().botLevel
-                // : !small3TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small3TimeframeFVGModule->redLevels().first().botLevel
-                // : !small2TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small2TimeframeFVGModule->redLevels().first().botLevel
-                // : !smallTimeframeFVGModule->redLevels().isEmpty() ? (1-0.000)*smallTimeframeFVGModule->redLevels().first().botLevel
-                : -1;
+    double bigTPLevel = !bigTimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*bigTimeframeFVGModule->redLevels().first().botLevel : -1;
+    double small4TPLevel = !small4TimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*small4TimeframeFVGModule->redLevels().first().botLevel : -1;
+    m_tpPrice = bigTPLevel < 0 ? (small4TPLevel) : small4TPLevel < 0 ? bigTPLevel : std::min(bigTPLevel, small4TPLevel);
+    // m_tpPrice = !bigTimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*bigTimeframeFVGModule->redLevels().first().botLevel
+    //             : !small4TimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*small4TimeframeFVGModule->redLevels().first().botLevel
+    //             // : !small3TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small3TimeframeFVGModule->redLevels().first().botLevel
+    //             // : !small2TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small2TimeframeFVGModule->redLevels().first().botLevel
+    //             // : !smallTimeframeFVGModule->redLevels().isEmpty() ? (1-0.000)*smallTimeframeFVGModule->redLevels().first().botLevel
+    //             : -1;
+    double projectedIncome;
     if(m_tpPrice < 0)
-        return;
-    // m_tpPrice = m_entryPrice + (2)*(m_entryPrice - m_stopLossPrice);
-    // get at least a minimum amount of tp
-    double projectedIncome = (m_tpPrice-m_entryPrice)/m_entryPrice;
-    if(projectedIncome < 0.004)
     {
-        applyNewStickaProcessing();
-        return;
+        projectedIncome = 100;
+        m_isInPosition = true;
+        m_tpReached = true;
     }
-    m_isInPosition = true;
-    m_tpReached = false;
+    else
+    {
+        // m_tpPrice = m_entryPrice + (2)*(m_entryPrice - m_stopLossPrice);
+        // get at least a minimum amount of tp
+        projectedIncome = (m_tpPrice-m_entryPrice)/m_entryPrice;
+        if(projectedIncome < 0.004)
+        {
+            return;
+        }
+        m_isInPosition = true;
+        m_tpReached = false;
+    }
     createNewProfitPlan(MarketStatus::Rising, projectedIncome, false, currentTime);
     activeProfitPlan->setCurrentTimeBeforeCommands(currentTime);
     activeProfitPlan->setCurrentPriceBeforeCommands(currentPrice);
     activeProfitPlan->invest(1);
-    applyNewStickaProcessing();
 }
 
 void FVGStrategy::createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen, QDateTime creationTime)

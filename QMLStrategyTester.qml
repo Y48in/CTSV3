@@ -192,7 +192,7 @@ Item {
                 TextField {
                     id: startTimeTF
                     Layout.minimumWidth: dateTimeMetric.width
-                    text: "2024-11-27T00:00:00"
+                    text: "2024-10-15T00:00:00"
                     onEditingFinished: {
                         let parsedDate = new Date(text) // ISO 8601 format
                         StrategyTester.simulationStartTime = parsedDate
@@ -209,7 +209,7 @@ Item {
                 TextField {
                     id: nextStopTimeTF
                     Layout.minimumWidth: dateTimeMetric.width
-                    text: "2024-11-27T00:00:00"
+                    text: "2024-10-15T00:00:00"
                     onEditingFinished: {
                         let parsedDate = new Date(text) // ISO 8601 format
                         StrategyTester.simulationNextStopTime = parsedDate
