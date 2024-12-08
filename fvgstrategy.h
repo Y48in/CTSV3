@@ -36,7 +36,8 @@ private:
     void createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen, QDateTime creationTime);
 
     Timeframe::TimeframeEnum m_bigTimeframe {Timeframe::Hour4};
-    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min15};
+    Timeframe::TimeframeEnum m_smallTimeframe {Timeframe::Min5};
+    quint32 m_movingMinimumBoxLength {3};
 
     bool m_hasCandleStickaInPreviousCandle {false};
     double m_nextStopLossPrice {-1};

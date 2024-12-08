@@ -264,7 +264,7 @@ void ChannelStrategy::candleHistoryDataReceived(CandleID candleID, QMap<QDateTim
 
 void ChannelStrategy::fetchRecentCandles(Timeframe::TimeframeEnum timeframe)
 {
-    m_broker->requestLatestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, 0);
+    // m_broker->requestLatestCandleData(this, m_environment, m_market, CandleID {m_pair, timeframe}, 0);
 }
 
 void ChannelStrategy::createNewProfitPlan(MarketStatus::MarketStatusEnum marketStatus, ReliableDouble profitabilityIndex, bool investOpportunityOpen)

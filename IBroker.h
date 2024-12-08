@@ -23,7 +23,7 @@ public:
     virtual ~IBroker(){}
 
     virtual BrokerType::BrokerTypeEnum brokerType() const = 0;
-    virtual void requestLatestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, quint32 limit) = 0;
+    // virtual void requestLatestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, quint32 limit) = 0;
     virtual void requestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QDateTime startTime, QDateTime endTime, quint32 limit) = 0;
     virtual quint32 candleDataRequestBatchMax(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;
     virtual double takerFee(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market) = 0;

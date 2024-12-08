@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.VirtualKeyboard
 
+import ctsBackend_qml 1.0
 import ctsClient_qml 1.0
 
 Window {

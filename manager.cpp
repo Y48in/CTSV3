@@ -1,6 +1,5 @@
 #include "manager.h"
 #include <QMetaEnum>
-#include "strategyprofiler.h"
 #include "wavestrategy.h"
 #include "channelstrategy.h"
 #include "supportresistlevelv2.h"

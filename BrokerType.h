@@ -14,7 +14,8 @@ public:
     BrokerType(QObject *parent=nullptr){}
     enum BrokerTypeEnum
     {
-        BingX
+        BingX,
+        CoinEx
     };
     Q_ENUM(BrokerTypeEnum)
 

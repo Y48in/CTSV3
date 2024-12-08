@@ -14,7 +14,9 @@ class CandleObserverModuleType : public QObject
 public:
     enum CandleObserverModuleTypeEnum {
         CandleStickaModuleManager,
-        FVG
+        FVG,
+        BoxMovingMinimum,
+        EMA
     };
     Q_ENUM(CandleObserverModuleTypeEnum)
 };

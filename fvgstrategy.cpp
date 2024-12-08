@@ -9,6 +9,7 @@
 #include "haramicrosscandlestickamodule.h"
 #include "engulfingcandlestickamodule.h"
 #include "bodyconfirmationcandlestickamodule.h"
+#include "boxmovingminimumcandleobservermodule.h"
 
 FVGStrategy::FVGStrategy(QObject *parent)
     : StrategyModuleBase{parent}
@@ -50,6 +51,10 @@ FVGStrategy::FVGStrategy(QObject *parent)
                 processEntry();
             });
             targetSmallObserver->setTotalWorkingCandleCount(200);
+            // enable box moving minimum
+            BoxMovingMinimumCandleObserverModule *boxMovingMinimumModule {new BoxMovingMinimumCandleObserverModule};
+            boxMovingMinimumModule->addBox(3);
+            targetSmallObserver->setObserverModule(boxMovingMinimumModule->moduleType(), QSharedPointer<ICandleObserverModule>(boxMovingMinimumModule));
             // enable FVG
             FVGCandleObserverModule *smallTimeframeFVGModule {new FVGCandleObserverModule};
             targetSmallObserver->setObserverModule(smallTimeframeFVGModule->moduleType(), QSharedPointer<ICandleObserverModule>(smallTimeframeFVGModule));
@@ -82,14 +87,14 @@ FVGStrategy::FVGStrategy(QObject *parent)
             candleStickaModuleManager->setModule(bodyConfirmation->moduleType(), QSharedPointer<ICandleStickaModule>(bodyConfirmation));
         }
 
-        {
-            initializeForTimeframe(Timeframe::Hour2);
-            auto &targetSmallObserver = m_observers[Timeframe::Hour2];
-            targetSmallObserver->setTotalWorkingCandleCount(200);
-            // enable FVG
-            FVGCandleObserverModule *smallTimeframeFVGModule {new FVGCandleObserverModule};
-            targetSmallObserver->setObserverModule(smallTimeframeFVGModule->moduleType(), QSharedPointer<ICandleObserverModule>(smallTimeframeFVGModule));
-        }
+        // {
+        //     initializeForTimeframe(Timeframe::Hour2);
+        //     auto &targetSmallObserver = m_observers[Timeframe::Hour2];
+        //     targetSmallObserver->setTotalWorkingCandleCount(200);
+        //     // enable FVG
+        //     FVGCandleObserverModule *smallTimeframeFVGModule {new FVGCandleObserverModule};
+        //     targetSmallObserver->setObserverModule(smallTimeframeFVGModule->moduleType(), QSharedPointer<ICandleObserverModule>(smallTimeframeFVGModule));
+        // }
 
         // {
         //     initializeForTimeframe(Timeframe::Hour1);
@@ -134,7 +139,7 @@ QSet<Timeframe::TimeframeEnum> FVGStrategy::requiredCandleSubscriptionTimeframes
 {
     QSet<Timeframe::TimeframeEnum> timeframes;
     timeframes.insert(m_bigTimeframe);
-    timeframes.insert(Timeframe::Hour2);
+    // timeframes.insert(Timeframe::Hour2);
     // timeframes.insert(Timeframe::Hour1);
     // timeframes.insert(Timeframe::Min30);
     timeframes.insert(m_smallTimeframe);
@@ -172,7 +177,7 @@ void FVGStrategy::onNewTrade(QSharedPointer<NewTradeReport> newTrade)
         qDebug() << "price :" << price;
         qDebug() << "m_entryPrice :" << m_entryPrice;
         qDebug() << "m_stopLossPrice :" << m_stopLossPrice;
-        qDebug() << "m_tpPrice :" << m_tpPrice;
+        // qDebug() << "m_tpPrice :" << m_tpPrice;
         activeProfitPlan->setCurrentTimeBeforeCommands(newTrade->time);
         activeProfitPlan->setCurrentPriceBeforeCommands(m_stopLossPrice);
         activeProfitPlan->pullOut(1);
@@ -203,35 +208,41 @@ void FVGStrategy::processEntry()
     if(m_isInPosition)
     {
         const auto &smallObserver = *m_observers[m_smallTimeframe];
-        const auto &candles = smallObserver.sourceCandles();
-        const auto &lastCandle = candles.last();
-        if(!m_tpReached)
+        // const auto &candles = smallObserver.sourceCandles();
+        // const auto &lastCandle = candles.last();
+        // if(!m_tpReached)
+        // {
+        //     if(lastCandle.highestPrice > m_tpPrice)
+        //     {
+        //         m_tpReached = true;
+        //     }
+        // }
+        // if(m_tpReached)
+        // {
+        //     if(m_tpPrice < 0)
+        //     {
+        //         const auto &bigObserver = *m_observers[Timeframe::Hour2];
+        //         const auto &candles = bigObserver.sourceCandles();
+        //         const auto &lastCandle = candles.last();
+        //         m_stopLossPrice = lastCandle.lowestPrice;
+        //     }
+        //     else
+        //     {
+        //         m_stopLossPrice = lastCandle.lowestPrice;
+        //     }
+        // }
+        auto smallTimeframeBoxMovingMinimumModule = smallObserver.getObserverModule(CandleObserverModuleType::BoxMovingMinimum).dynamicCast<BoxMovingMinimumCandleObserverModule>();
+        if(smallTimeframeBoxMovingMinimumModule->hasLevels(m_movingMinimumBoxLength))
         {
-            if(lastCandle.highestPrice > m_tpPrice)
-            {
-                m_tpReached = true;
-            }
-        }
-        if(m_tpReached)
-        {
-            if(m_tpPrice < 0)
-            {
-                const auto &bigObserver = *m_observers[Timeframe::Hour2];
-                const auto &candles = bigObserver.sourceCandles();
-                const auto &lastCandle = candles.last();
-                m_stopLossPrice = lastCandle.lowestPrice;
-            }
-            else
-            {
-                m_stopLossPrice = lastCandle.lowestPrice;
-            }
+            const auto &highestLevel = smallTimeframeBoxMovingMinimumModule->lastLevel(m_movingMinimumBoxLength);
+            m_stopLossPrice = highestLevel;
         }
         return;
     }
     const auto &bigObserver = *m_observers[m_bigTimeframe];
     const auto &smallObserver = *m_observers[m_smallTimeframe];
     auto bigTimeframeFVGModule = bigObserver.getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
-    auto small4TimeframeFVGModule = (*m_observers[Timeframe::Hour2]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
+    // auto small4TimeframeFVGModule = (*m_observers[Timeframe::Hour2]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
     // auto small3TimeframeFVGModule = (*m_observers[Timeframe::Hour1]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
     // auto small2TimeframeFVGModule = (*m_observers[Timeframe::Min30]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
     // auto small1TimeframeFVGModule = (*m_observers[Timeframe::Min15]).getObserverModule(CandleObserverModuleType::FVG).dynamicCast<FVGCandleObserverModule>();
@@ -246,16 +257,16 @@ void FVGStrategy::processEntry()
         highestGreenLevel = bigTimeframeFVGModule->greenLevels().last();
         found = true;
     }
-    else if(!small4TimeframeFVGModule->greenLevels().isEmpty())
-    {
-        if(!found)
-        {
-            highestGreenLevel = small4TimeframeFVGModule->greenLevels().last();
-            found = true;
-        }
-        // else if(highestGreenLevel.topLevel < small4TimeframeFVGModule->greenLevels().last().topLevel)
-        //     highestGreenLevel = small4TimeframeFVGModule->greenLevels().last();
-    }
+    // else if(!small4TimeframeFVGModule->greenLevels().isEmpty())
+    // {
+    //     if(!found)
+    //     {
+    //         highestGreenLevel = small4TimeframeFVGModule->greenLevels().last();
+    //         found = true;
+    //     }
+    //     // else if(highestGreenLevel.topLevel < small4TimeframeFVGModule->greenLevels().last().topLevel)
+    //     //     highestGreenLevel = small4TimeframeFVGModule->greenLevels().last();
+    // }
     if(!found)
         return;
     double highestAllowedBuyThreshold = (1+0.002)*(highestGreenLevel.topLevel);
@@ -340,38 +351,43 @@ void FVGStrategy::processEntry()
     // m_stopLossPrice = m_nextStopLossPrice;
     lowestShadow = -1;
     checkPosition(2);
-    m_stopLossPrice = std::min((1-0.005)*lowestAllowedBuyThreshold, (1-0.01)*lowestShadow);
+    // m_stopLossPrice = std::min((1-0.005)*lowestAllowedBuyThreshold, (1-0.01)*lowestShadow);
+    m_stopLossPrice = (1-0.000)*lowestShadow;
     double currentPrice = currentCandle.closePrice;
     m_entryPrice = currentPrice;
-    double bigTPLevel = !bigTimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*bigTimeframeFVGModule->redLevels().first().botLevel : -1;
-    double small4TPLevel = !small4TimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*small4TimeframeFVGModule->redLevels().first().botLevel : -1;
-    m_tpPrice = bigTPLevel < 0 ? (small4TPLevel) : small4TPLevel < 0 ? bigTPLevel : std::min(bigTPLevel, small4TPLevel);
+    // double bigTPLevel = !bigTimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*bigTimeframeFVGModule->redLevels().first().botLevel : -1;
+    // double small4TPLevel = !small4TimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*small4TimeframeFVGModule->redLevels().first().botLevel : -1;
+    // m_tpPrice = bigTPLevel < 0 ? (small4TPLevel) : small4TPLevel < 0 ? bigTPLevel : std::min(bigTPLevel, small4TPLevel);
+    // m_tpPrice = m_entryPrice + (2)*(m_entryPrice - m_stopLossPrice);
     // m_tpPrice = !bigTimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*bigTimeframeFVGModule->redLevels().first().botLevel
     //             : !small4TimeframeFVGModule->redLevels().isEmpty() ? (1-0.003)*small4TimeframeFVGModule->redLevels().first().botLevel
     //             // : !small3TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small3TimeframeFVGModule->redLevels().first().botLevel
     //             // : !small2TimeframeFVGModule->redLevels().isEmpty() ? (1-0.001)*small2TimeframeFVGModule->redLevels().first().botLevel
     //             // : !smallTimeframeFVGModule->redLevels().isEmpty() ? (1-0.000)*smallTimeframeFVGModule->redLevels().first().botLevel
     //             : -1;
-    double projectedIncome;
-    if(m_tpPrice < 0)
-    {
-        projectedIncome = 100;
-        m_isInPosition = true;
-        m_tpReached = true;
-    }
-    else
-    {
-        // m_tpPrice = m_entryPrice + (2)*(m_entryPrice - m_stopLossPrice);
-        // get at least a minimum amount of tp
-        projectedIncome = (m_tpPrice-m_entryPrice)/m_entryPrice;
-        if(projectedIncome < 0.004)
-        {
-            return;
-        }
-        m_isInPosition = true;
-        m_tpReached = false;
-    }
-    createNewProfitPlan(MarketStatus::Rising, projectedIncome, false, currentTime);
+    // double projectedIncome;
+    // if(m_tpPrice < 0)
+    // {
+    //     return;
+    //     // projectedIncome = 100;
+    //     // m_isInPosition = true;
+    //     // m_tpReached = true;
+    // }
+    // else
+    // {
+    //     // get at least a minimum amount of tp
+    //     projectedIncome = (m_tpPrice-m_entryPrice)/m_entryPrice;
+    //     if(projectedIncome < 0.004)
+    //     {
+    //         return;
+    //     }
+    //     // m_tpReached = false;
+    //     m_isInPosition = true;
+    // }
+    auto smallTimeframeBoxMovingMinimumModule = smallObserver.getObserverModule(CandleObserverModuleType::BoxMovingMinimum).dynamicCast<BoxMovingMinimumCandleObserverModule>();
+    smallTimeframeBoxMovingMinimumModule->clearLevels(m_movingMinimumBoxLength);
+    m_isInPosition = true;
+    createNewProfitPlan(MarketStatus::Rising, 1, false, currentTime);
     activeProfitPlan->setCurrentTimeBeforeCommands(currentTime);
     activeProfitPlan->setCurrentPriceBeforeCommands(currentPrice);
     activeProfitPlan->invest(1);
