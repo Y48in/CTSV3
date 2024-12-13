@@ -887,6 +887,16 @@ void BingX::initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEn
         recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 public stream %3 automatically attempting connection...").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment),MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
         webSocket.open(endpointSptr->url);
     };
+    endpointSptr->subscriptionTimer.setInterval(webSocketStreamMessageLimitIntervalMS);
+    QObject::connect(&endpointSptr->subscriptionTimer, &QTimer::timeout, this, [=, this]() {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        attemptPublicStreamSubscriptions(endpointSptr);
+    });
+    endpointSptr->unsubscriptionTimer.setInterval(webSocketStreamMessageLimitIntervalMS);
+    QObject::connect(&endpointSptr->unsubscriptionTimer, &QTimer::timeout, this, [=, this]() {
+        auto &endpointSptr = spotPublicWebSocketStreams[environment];
+        attemptPublicStreamUnsubscriptions(endpointSptr);
+    });
     QObject::connect(&endpointSptr->reconnectTimer, &QTimer::timeout, this, [=, this]() {
         openWebSocket();
     });
@@ -910,20 +920,10 @@ void BingX::initializeChosenSpotPublicStreamEndpoint(BrokerEnvironment::BrokerEn
         recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 market %2 public stream %3 connected").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment),MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString()));
         endpointSptr->tradeSubscriptionsRequired = tradeSubscriptions[environment][MarketType::Spot];
         endpointSptr->candleSubscriptionsRequired = candleSubscriptions[environment][MarketType::Spot];
-        endpointSptr->subscriptionTimer.setInterval(webSocketStreamMessageLimitIntervalMS);
-        QObject::connect(&endpointSptr->subscriptionTimer, &QTimer::timeout, this, [=, this]() {
-            auto &endpointSptr = spotPublicWebSocketStreams[environment];
-            attemptPublicStreamSubscriptions(endpointSptr);
-        });
         endpointSptr->subscriptionTimer.start();
         attemptPublicStreamSubscriptions(endpointSptr);
-        endpointSptr->unsubscriptionTimer.setInterval(webSocketStreamMessageLimitIntervalMS);
-        QObject::connect(&endpointSptr->unsubscriptionTimer, &QTimer::timeout, this, [=, this]() {
-            auto &endpointSptr = spotPublicWebSocketStreams[environment];
-            attemptPublicStreamUnsubscriptions(endpointSptr);
-        });
     });
-    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::textMessageReceived, this, [&](const QString &message) {
+    QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::textMessageReceived, this, [=, this](const QString &message) {
         auto &endpointSptr = spotPublicWebSocketStreams[environment];
         recordLog(Logger::Green, Logger::ProgrammerDebug, QStringLiteral("Environment %1 market %2 public stream %3 text message received: %4").arg(BrokerEnvironment::getStringRepresentation(endpointSptr->environment), MarketType::getStringRepresentation(MarketType::Spot), endpointSptr->url.toDisplayString(), message));
     });

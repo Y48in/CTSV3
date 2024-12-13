@@ -16,7 +16,7 @@ public:
     {
         Spot,
         Margin,
-        Future,
+        Futures,
     };
     Q_ENUM(MarketTypeEnum)
 

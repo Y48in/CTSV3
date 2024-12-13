@@ -323,8 +323,8 @@ void Manager::initializeBrokers()
             brokerAccount->onSpotBalancesFetched(balances);
         });
     };
-    bingX->getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
     brokers[BrokerType::BingX] = bingX;
+    bingX->getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
     connectBrokerSignals(bingX.get());
 }
 

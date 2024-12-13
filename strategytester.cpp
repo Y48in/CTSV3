@@ -421,7 +421,7 @@ void StrategyTester::initializeBrokers()
         });
     };
     brokers[BrokerType::BingX] = BingX::instance();
-    brokers[BrokerType::BingX]->getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
+    BingX::instance()->getPairInfos(BrokerEnvironment::MainNet, MarketType::Spot);
     connectBrokerSignals(brokers[BrokerType::BingX].get());
 }
 

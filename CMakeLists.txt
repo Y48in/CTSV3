@@ -95,6 +95,7 @@ qt_add_qml_module(ctsBackend
     SOURCES coinex.h coinex.cpp
     SOURCES CoinExSpotOrderUpdateReport.h
     SOURCES coinexspotorder.h coinexspotorder.cpp
+    SOURCES deterministictimer.h deterministictimer.cpp
 )
 
 target_link_libraries(ctsBackend
