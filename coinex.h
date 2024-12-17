@@ -89,7 +89,7 @@ public:
     void placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<CoinExSpotOrder> spotOrder);
 
 signals:
-    void spotOrderUpdateReport(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, CoinExSpotOrderUpdateReport report);
+    // void spotOrderUpdateReport(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, CoinExSpotOrderUpdateReport report);
 
 public slots:
     void openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market);
@@ -157,7 +157,7 @@ private:
         QHash<MarketType::MarketTypeEnum, QSharedPointer<PrivateStreamPack> > privateStreams;
     };
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<BrokerAccountCredentials, QSharedPointer<BrokerAccountDetails> > > managedBrokerAccounts;
-    void handleSpotPrivateStreamBinaryMessageReceived(const QSharedPointer<BrokerAccountDetails> &account, const QByteArray &message);
+    void handlePrivateStreamBinaryMessageReceived(const QSharedPointer<BrokerAccountDetails> &account, MarketType::MarketTypeEnum market, const QByteArray &message);
     void sendWebSocketRequest(QHash<QString, QString> params, std::function<void (QJsonDocument)> responseHandler, WebSocketEndpoint &webSocketEndpointObject);
     inline QSharedPointer<BrokerAccountDetails>& createAndReturnBrokerAccountObject(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
     void prepareAndSendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (int, QJsonObject, QJsonDocument)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount = QSharedPointer<BrokerAccountDetails>(), quint32 orderRateCount = 0, int timeout = -1);
@@ -184,7 +184,7 @@ private:
     };
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, PublicWebSocketPack > > publicWebSocketStreams;
     QUuid initializeNewPublicStreamEndpoint(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market);
-    void handleSpotPublicStreamBinaryMessageReceived(const WebSocketPublicDataStreamEndpoint &endpoint, const QByteArray &message);
+    void handlePublicStreamBinaryMessageReceived(WebSocketPublicDataStreamEndpoint &endpoint, const QByteArray &message);
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSet<TradingPair> > > tradeSubscriptions;
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<CandleID, QSharedPointer<QTimer> > > > candleSubscriptionEmulatorTimers;
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QSet<CandleID> > > candleSubscriptions;
@@ -195,37 +195,53 @@ private:
     QNetworkAccessManager networkAccessManager {this};
     // QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleHistoryRequestTimeframes;
     // QHash<MarketType::MarketTypeEnum, QSet<quint64> > m_supportedCandleStreamTimeframes;
-    // struct PairInfo {
-    //     QString symbol;
-    //     double priceStep;
-    //     double baseQuantityStep;
-    //     double minNotional;
-    //     double maxNotional;
-    // };
-    inline bool checkAndConsumeSpotUserShortGroupLimit(CoinExSpotShortRateLimitGroup::CoinExSpotShortRateLimitGroupEnum group, quint32 weight = 1);
-    QHash<quint32, QSharedPointer<RateLimit> > spotGroupShortRateLimits = []() {
-        QHash<quint32, QSharedPointer<RateLimit> > result;
-        result[CoinExSpotShortRateLimitGroup::PlaceAndModifySpotOrder].reset(new RateLimit {1000, 29});
-        result[CoinExSpotShortRateLimitGroup::CancelSpotOrder].reset(new RateLimit {1000, 59});
-        result[CoinExSpotShortRateLimitGroup::BatchPlaceOrder].reset(new RateLimit {1000, 9});
-        result[CoinExSpotShortRateLimitGroup::BatchCancelSpotOrder].reset(new RateLimit {1000, 39});
-        result[CoinExSpotShortRateLimitGroup::GetSpotOrderStatus].reset(new RateLimit {1000, 49});
-        result[CoinExSpotShortRateLimitGroup::GetSpotOrderHistory].reset(new RateLimit {1000, 9});
-        result[CoinExSpotShortRateLimitGroup::ModifySpotAccount].reset(new RateLimit {1000, 9});
-        result[CoinExSpotShortRateLimitGroup::GetSpotAccountStatus].reset(new RateLimit {1000, 9});
-        result[CoinExSpotShortRateLimitGroup::GetSpotAccountRecord].reset(new RateLimit {1000, 9});
+    struct PairInfo {
+        QString symbol;
+        // double priceStep;
+        // double baseQuantityStep;
+        double minNotional;
+        double maxNotional;
+    };
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<TradingPair, PairInfo> > > pairInfos;
+    QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<MarketType::MarketTypeEnum, QHash<QString, TradingPair> > > symbolToPairHash;
+    inline bool checkAndConsumeSpotUserShortGroupLimit(CoinExSpotShortRateLimitGroup::CoinExSpotShortRateLimitGroupEnum group, quint32 weight = 1) {
+        if(!spotGroupShortRateLimits.contains(group))
+            return false;
+        if(!spotGroupShortRateLimits[group]->canUseLimit(weight))
+            return false;
+        spotGroupShortRateLimits[group]->useLimit(weight);
+        return true;
+    }
+    QHash<CoinExSpotShortRateLimitGroup::CoinExSpotShortRateLimitGroupEnum, QSharedPointer<RateLimit> > spotGroupShortRateLimits = []() {
+        QHash<CoinExSpotShortRateLimitGroup::CoinExSpotShortRateLimitGroupEnum, QSharedPointer<RateLimit> > result;
+        result[CoinExSpotShortRateLimitGroup::PlaceAndModifySpotOrder].reset(new RateLimit {1000, 30});
+        result[CoinExSpotShortRateLimitGroup::CancelSpotOrder].reset(new RateLimit {1000, 60});
+        result[CoinExSpotShortRateLimitGroup::BatchPlaceOrder].reset(new RateLimit {1000, 10});
+        result[CoinExSpotShortRateLimitGroup::BatchCancelSpotOrder].reset(new RateLimit {1000, 40});
+        result[CoinExSpotShortRateLimitGroup::GetSpotOrderStatus].reset(new RateLimit {1000, 50});
+        result[CoinExSpotShortRateLimitGroup::GetSpotOrderHistory].reset(new RateLimit {1000, 10});
+        result[CoinExSpotShortRateLimitGroup::ModifySpotAccount].reset(new RateLimit {1000, 10});
+        result[CoinExSpotShortRateLimitGroup::GetSpotAccountStatus].reset(new RateLimit {1000, 10});
+        result[CoinExSpotShortRateLimitGroup::GetSpotAccountRecord].reset(new RateLimit {1000, 10});
         return result;
     }();
-    inline bool checkAndConsumeFutureUserShortGroupLimit(CoinExFutureShortRateLimitGroup::CoinExFutureShortRateLimitGroupEnum group, quint32 weight = 1);
-    QHash<quint32, QSharedPointer<RateLimit> > futureGroupShortRateLimits = []() {
-        QHash<quint32, QSharedPointer<RateLimit> > result;
-        result[CoinExFutureShortRateLimitGroup::FuturesOrderPlacementModificationAndPositionAdjustment].reset(new RateLimit {1000, 19});
-        result[CoinExFutureShortRateLimitGroup::CancelFuturesOrder].reset(new RateLimit {1000, 39});
-        result[CoinExFutureShortRateLimitGroup::BatchPlaceOrder].reset(new RateLimit {1000, 9});
-        result[CoinExFutureShortRateLimitGroup::BatchCancelFuturesOrders].reset(new RateLimit {1000, 19});
-        result[CoinExFutureShortRateLimitGroup::QueryFuturesOrder].reset(new RateLimit {1000, 49});
-        result[CoinExFutureShortRateLimitGroup::QueryFuturesOrderHistory].reset(new RateLimit {1000, 9});
-        result[CoinExFutureShortRateLimitGroup::QueryFuturesAccount].reset(new RateLimit {1000, 9});
+    inline bool checkAndConsumeFutureUserShortGroupLimit(CoinExFutureShortRateLimitGroup::CoinExFutureShortRateLimitGroupEnum group, quint32 weight = 1) {
+        if(!futureGroupShortRateLimits.contains(group))
+            return false;
+        if(!futureGroupShortRateLimits[group]->canUseLimit(weight))
+            return false;
+        futureGroupShortRateLimits[group]->useLimit(weight);
+        return true;
+    }
+    QHash<CoinExFutureShortRateLimitGroup::CoinExFutureShortRateLimitGroupEnum, QSharedPointer<RateLimit> > futureGroupShortRateLimits = []() {
+        QHash<CoinExFutureShortRateLimitGroup::CoinExFutureShortRateLimitGroupEnum, QSharedPointer<RateLimit> > result;
+        result[CoinExFutureShortRateLimitGroup::FuturesOrderPlacementModificationAndPositionAdjustment].reset(new RateLimit {1000, 20});
+        result[CoinExFutureShortRateLimitGroup::CancelFuturesOrder].reset(new RateLimit {1000, 40});
+        result[CoinExFutureShortRateLimitGroup::BatchPlaceOrder].reset(new RateLimit {1000, 10});
+        result[CoinExFutureShortRateLimitGroup::BatchCancelFuturesOrders].reset(new RateLimit {1000, 20});
+        result[CoinExFutureShortRateLimitGroup::QueryFuturesOrder].reset(new RateLimit {1000, 50});
+        result[CoinExFutureShortRateLimitGroup::QueryFuturesOrderHistory].reset(new RateLimit {1000, 10});
+        result[CoinExFutureShortRateLimitGroup::QueryFuturesAccount].reset(new RateLimit {1000, 10});
         return result;
     }();
     RateLimit ipRateLimit {1000, 400};
@@ -239,8 +255,6 @@ private:
     inline QString getTimeframeString(const Timeframe::TimeframeEnum &timeframe);
     QHash<QString, Timeframe::TimeframeEnum> timeframeStringToEnumHash;
     void fillTimeframeStringToEnumHash();
-    // QHash<TradingPair, PairInfo> pairInfos;
-    // QSet<TradingPair> tradeablePairs;
     // inline QString getSymbol(const TradingPair &pair);
 };
 

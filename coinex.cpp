@@ -1,5 +1,6 @@
 #include "coinex.h"
 #include "ICandleHistoryDigest.h"
+#include "qcompressor.h"
 
 CoinEx::CoinEx()
 {
@@ -147,6 +148,61 @@ double CoinEx::takerFee(BrokerEnvironment::BrokerEnvironmentEnum environment, Ma
     }
 }
 
+void CoinEx::placeSpotOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, QSharedPointer<CoinExSpotOrder> spotOrder)
+{
+    auto &brokerAccountObject = createAndReturnBrokerAccountObject(environment, credentials);
+    if(!checkAndConsumeIPRateLimit(1))
+    {
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. BUT ip rate limit reached. Queuing it for next interval").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+        QTimer::singleShot(ipRateLimit.msecsToReset(), this, [=, this]() {
+            placeSpotOrder(environment, credentials, spotOrder);
+        });
+        return;
+    }
+    if(!checkAndConsumeSpotUserShortGroupLimit(CoinExSpotShortRateLimitGroup::PlaceAndModifySpotOrder))
+    {
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. BUT short rate limit reached. Queuing it for next interval").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID));
+        QTimer::singleShot(spotGroupShortRateLimits[CoinExSpotShortRateLimitGroup::PlaceAndModifySpotOrder]->msecsToReset(), this, [=, this]() {
+            placeSpotOrder(environment, credentials, spotOrder);
+        });
+        return;
+    }
+    // TODO: complete
+    auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
+        // indicates a successful response
+        if(statusCode == 200)
+        {
+            recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 placeSpotOrder for orderID %3 success. msg: %4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID, response.toJson()));
+            QJsonObject responseObj = response.object();
+        }
+        else
+        {
+            int errorCode = errorObject.value("code").toVariant().toInt();
+            QString errorDescription = errorObject.value("message").toVariant().toString();
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Environment %1 account %2 market %3 placeSpotOrder received status %4: request failed with error code %5: %6").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(MarketType::Spot)).arg(statusCode).arg(errorCode).arg(errorDescription));
+        }
+    };
+    QMap<QString, QString> parameters;
+    parameters.insert("market_type", "SPOT");
+    parameters.insert("market", getSymbol(spotOrder->pair));
+    parameters.insert("side", spotOrder->side == OrderSide::Buy ? "buy" : "sell");
+    parameters.insert("type", spotOrder->type == CoinExSpotOrderType::Limit ? "limit" : spotOrder->type == CoinExSpotOrderType::Market ? "market" : spotOrder->type == CoinExSpotOrderType::Maker_Only ? "maker_only" : spotOrder->type == CoinExSpotOrderType::IOC ? "ioc" : "fok");
+    parameters.insert("amount", QStringLiteral("%1").arg(spotOrder->quantity, 0, 'f', 15));
+    if(spotOrder->price > 0)
+    {
+        parameters.insert("price", QStringLiteral("%1").arg(spotOrder->price, 0, 'f', 15));
+    }
+    if(!spotOrder->userOrderID.isEmpty())
+        parameters.insert("client_id", spotOrder->userOrderID);
+    QStringList paramsStringList;
+    for(auto i = parameters.cbegin(), end = parameters.cend(); i != end; ++i)
+    {
+        paramsStringList.append(QStringLiteral("%1:%2").arg(i.key(), i.value()));
+    }
+    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 called placeSpotOrder with orderID %3. params: %4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), spotOrder->userOrderID, paramsStringList.join(',')));
+    prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, MarketType::Spot, "placeSpotOrder", "/spot/order", HTTPRequestType::POST, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler, brokerAccountObject);
+}
+
 void CoinEx::openPrivateStream(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials, MarketType::MarketTypeEnum market)
 {
     recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called openPrivateStream").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
@@ -175,13 +231,22 @@ void CoinEx::getPairInfos(BrokerEnvironment::BrokerEnvironmentEnum environment, 
         // indicates a successful response
         if(statusCode == 200)
         {
+            pairInfos[environment][market].clear();
+            symbolToPairHash[environment][market].clear();
+            QSet<TradingPair> tradeablePairs;
             recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 market %2 received getPairInfos").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)));
             QJsonObject responseObject = response.object();
             QJsonArray dataArray = responseObject.value("data").toArray();
-            for(const auto &entry : std::as_const(dataArray))
+            for(const auto &entryJSValue : std::as_const(dataArray))
             {
-                // TODO: complete
+                QJsonObject entryObject = entryJSValue.toObject();
+                TradingPair pair {Currency {entryObject.value("base_ccy").toString()}, Currency {entryObject.value("quote_ccy").toString()}};
+                tradeablePairs.insert(pair);
+                auto &targetPairInfo = pairInfos[environment][market][pair];
+                targetPairInfo.symbol = entryObject.value("market").toString();
+                symbolToPairHash[environment][market].insert(targetPairInfo.symbol, pair);
             }
+            emit tradeablePairsUpdated(environment, market, tradeablePairs);
         }
         else
         {
@@ -278,15 +343,44 @@ void CoinEx::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environme
 {
     if(!checkAndConsumeIPRateLimit(1))
     {
-        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 called fetchAllBalances, but rate limit reached. Aborted.").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)));
+        recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 called fetchAllBalances, but ip rate limit reached. Aborted.").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)));
+        return;
+    }
+    switch (market) {
+    case MarketType::Spot:
+        if(!checkAndConsumeSpotUserShortGroupLimit(CoinExSpotShortRateLimitGroup::GetSpotAccountStatus))
+        {
+            recordLog(Logger::Yellow, Logger::Operational, QStringLiteral("Environment %1 market %2 called fetchAllBalances, but short rate limit reached. Aborted.").arg(BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market)));
+            return;
+        }
+        break;
+    case MarketType::Futures:
+        if(!checkAndConsumeFutureUserShortGroupLimit(CoinExFutureShortRateLimitGroup::QueryFuturesAccount))
+            return;
+        break;
+    default:
         return;
     }
     auto responseHandler = [=, this](int statusCode, QJsonObject errorObject, QJsonDocument response) {
         // indicates a successful response
         if(statusCode == 200)
         {
-            recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 received assets successfully: \n%4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market), QJsonDocument {balancesArray}.toJson()));
-            // TODO: complete
+            QHash<Currency, SpotCurrencyBalanceStatus> balances;
+            QJsonObject responseObj = response.object();
+            QJsonArray dataArray = responseObj.value("data").toArray();
+            recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 received assets successfully: \n%4").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market), QJsonDocument {dataArray}.toJson()));
+            for(const auto &entryJSValue : std::as_const(dataArray))
+            {
+                QJsonObject entryObject = entryJSValue.toObject();
+                Currency currency {entryObject.value("ccy").toString()};
+                double freeAmount = entryObject.value("available").toString().toDouble();
+                double lockedAmount = entryObject.value("frozen").toString().toDouble();
+                SpotCurrencyBalanceStatus balance;
+                balance.free = freeAmount;
+                balance.blocked = lockedAmount;
+                balances.insert(currency, balance);
+            }
+            emit spotBalancesFetched(environment, credentials, balances);
         }
         else
         {
@@ -296,8 +390,45 @@ void CoinEx::fetchAllBalances(BrokerEnvironment::BrokerEnvironmentEnum environme
         }
     };
     QMap<QString, QString> parameters;
-    recordLog(Logger::Green, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called fetchAllBalances").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
+    recordLog(Logger::Gray, Logger::Operational, QStringLiteral("Environment %1 account %2 market %3 called fetchAllBalances").arg(BrokerEnvironment::getStringRepresentation(environment), credentials.toShortString(), MarketType::getStringRepresentation(market)));
     prepareAndSendAPIRequest(static_cast<QObject *>(this), environment, market, "fetchAllBalances", QStringLiteral("/assets/%1/balance").arg(market == MarketType::Spot ? "spot" : "futures"), HTTPRequestType::GET, "", parameters, BrokerAPIRequestSecurityType::PRIVATE, responseHandler);
+}
+
+void CoinEx::handlePrivateStreamBinaryMessageReceived(const QSharedPointer<BrokerAccountDetails> &account, MarketType::MarketTypeEnum market, const QByteArray &message)
+{
+    auto &endpoint = account->privateStreams[market]->webSocket;
+    QByteArray uncompressedMessage;
+    QCompressor::gzipDecompress(message, uncompressedMessage);
+    QJsonDocument jsonDoc = QJsonDocument::fromJson(uncompressedMessage);
+    QJsonObject jsonObject = jsonDoc.object();
+    if(jsonObject.contains("method"))
+    {
+        QString method = jsonObject.value("method").toString();
+        if(method == "user_deals.update")
+        {
+            fetchAllBalances(account->environment, account->credentials, market);
+        }
+    }
+    else if(jsonObject.contains("id"))
+    {
+        QString id = jsonObject.value("id").toVariant().toString();
+        endpoint.webSocketRequestManager.handleJsonResponse(id, jsonDoc);
+    }
+}
+
+void CoinEx::sendWebSocketRequest(QHash<QString, QString> params, std::function<void (QJsonDocument)> responseHandler, WebSocketEndpoint &webSocketEndpointObject)
+{
+    QString requestID = fetchUniqueID();
+    webSocketEndpointObject.webSocketRequestManager.addJsonRequest(requestID, responseHandler);
+    QJsonObject requestJson;
+    requestJson.insert("id", requestID);
+    for(auto i = params.cbegin(), end = params.cend(); i != end; ++i)
+    {
+        const auto &key = i.key();
+        const auto &value = i.value();
+        requestJson.insert(key, value);
+    }
+    webSocketEndpointObject.webSocketConnection.sendTextMessage(QJsonDocument(requestJson).toJson(QJsonDocument::Compact));
 }
 
 QSharedPointer<CoinEx::BrokerAccountDetails> &CoinEx::createAndReturnBrokerAccountObject(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials)
@@ -317,7 +448,7 @@ QSharedPointer<CoinEx::BrokerAccountDetails> &CoinEx::createAndReturnBrokerAccou
             privateStream.reconnectTimer.setInterval(3000);
             privateStream.signTimer.setInterval(3000);
             QWeakPointer<BrokerAccountDetails> brokerAccountWeakPtr = brokerAccountDetails;
-            QObject::connect(&privateStream.signTimer, &QTimer::timeout, this, [=, this]() {
+            auto attemptSignLambda = [=, this]() {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
                 if(!brokerAccountSptr)
                     return;
@@ -327,8 +458,11 @@ QSharedPointer<CoinEx::BrokerAccountDetails> &CoinEx::createAndReturnBrokerAccou
                 params["method"] = "server.sign";
                 QJsonObject paramsJSObj;
                 paramsJSObj.insert("access_id", QString::fromUtf8(credentials.apiKey));
-                paramsJSObj.insert("signed_str", QString::fromUtf8(credentials.secretKey));
-                paramsJSObj.insert("timestamp", QDateTime::currentMSecsSinceEpoch());
+                qint64 currentDateTimeMSecsSinceEpoch = QDateTime::currentMSecsSinceEpoch();
+                const QByteArray &secretKey = credentials.secretKey;
+                QByteArray signature = QMessageAuthenticationCode::hash(QStringLiteral("%1").arg(currentDateTimeMSecsSinceEpoch).toUtf8(), secretKey, QCryptographicHash::Sha256).toHex().toLower();
+                paramsJSObj.insert("signed_str", QString::fromUtf8(signature));
+                paramsJSObj.insert("timestamp", QStringLiteral("%1").arg(currentDateTimeMSecsSinceEpoch));
                 params["params"] = QString::fromUtf8(QJsonDocument(paramsJSObj).toJson(QJsonDocument::Compact));
                 auto responseHandler = [=, this](const QJsonDocument &response) {
                     auto brokerAccountSptr = brokerAccountWeakPtr.lock();
@@ -428,6 +562,9 @@ QSharedPointer<CoinEx::BrokerAccountDetails> &CoinEx::createAndReturnBrokerAccou
                     }
                 };
                 sendWebSocketRequest(params, responseHandler, privateStream);
+            };
+            QObject::connect(&privateStream.signTimer, &QTimer::timeout, this, [=, this]() {
+                attemptSignLambda();
             });
             QObject::connect(&privateStream.webSocketConnection, &QWebSocket::disconnected, this, [=, this]() {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
@@ -467,6 +604,7 @@ QSharedPointer<CoinEx::BrokerAccountDetails> &CoinEx::createAndReturnBrokerAccou
                 recordLog(Logger::Green, Logger::Informational, QStringLiteral("Environment %1 account %2 market %3 private stream %4 connected").arg(BrokerEnvironment::getStringRepresentation(brokerAccountSptr->environment), credentials.toShortString(), MarketType::getStringRepresentation(market), privateStream.url.toDisplayString()));
                 privateStream.reconnectTimer.stop();
                 privateStream.signTimer.start();
+                attemptSignLambda();
             });
             QObject::connect(&privateStream.webSocketConnection, &QWebSocket::binaryMessageReceived, this, [=, this](const QByteArray &message) {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
@@ -474,7 +612,7 @@ QSharedPointer<CoinEx::BrokerAccountDetails> &CoinEx::createAndReturnBrokerAccou
                     return;
                 auto &privateStreamPack = brokerAccountSptr->privateStreams[market];
                 auto &privateStream = privateStreamPack->webSocket;
-                handleSpotPrivateStreamBinaryMessageReceived(brokerAccountSptr, message);
+                handlePrivateStreamBinaryMessageReceived(brokerAccountSptr, market, message);
             });
             QObject::connect(&privateStream.webSocketConnection, &QWebSocket::textMessageReceived, this, [&](const QString &message) {
                 auto brokerAccountSptr = brokerAccountWeakPtr.lock();
@@ -498,6 +636,111 @@ QSharedPointer<CoinEx::BrokerAccountDetails> &CoinEx::createAndReturnBrokerAccou
         managedBrokerAccounts[environment].insert(credentials, brokerAccountDetails);
     }
     return managedBrokerAccounts[environment][credentials];
+}
+
+void CoinEx::prepareAndSendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (int, QJsonObject, QJsonDocument)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, quint32 orderRateCount, int timeout)
+{
+    QWeakPointer<BrokerAccountDetails> associatedBrokerAccountWeakPtr {associatedBrokerAccount};
+    auto auxiliaryResponseHandler = [=, this](QUrl endpointUrl, int statusCode, QJsonObject errorObject, QJsonDocument response, QHash<int, QPair<quint32, quint32> > returnedWeightRateLimits, QHash<int, QPair<quint32, quint32> > returnedOrderRateLimits) {
+        auto associatedBrokerAccountSptr = associatedBrokerAccountWeakPtr.lock();
+        if(!processRequestAPIResponseHeaders(endpointUrl, environment, market, statusCode, errorObject, response, returnedWeightRateLimits, associatedBrokerAccountSptr, returnedOrderRateLimits))
+        {
+            return;
+        }
+        responseHandler(statusCode, errorObject, response);
+    };
+    sendAPIRequest(requester, environment, market, requestDisplayName, apiRESTRequestEndpoint, apiRESTHTTPRequestType, apiWebSocketRequestMethod, parameters, requestSecurityType, auxiliaryResponseHandler, associatedBrokerAccount, orderRateCount, timeout);
+}
+
+void CoinEx::sendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (QUrl, int, QJsonObject, QJsonDocument, QHash<int, QPair<quint32, quint32> >, QHash<int, QPair<quint32, quint32> >)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount, quint32 orderRateCount, int timeout)
+{
+    QString requestID = fetchUniqueID();
+    requestManager.addRequest(requestID, responseHandler, timeout);
+    if(requester != nullptr)
+    {
+        QObject::connect(requester, &QObject::destroyed, this, [=, this]() {
+            requestManager.removeRequest(requestID);
+        });
+    }
+
+    auto &chosenRESTEndpoint = restEndpoints[environment][market];
+    QNetworkRequest request;
+    QUrl requestUrl {chosenRESTEndpoint.url};
+    requestUrl.setPath(requestUrl.path().append(apiRESTRequestEndpoint));
+    QUrlQuery urlQuery;
+    {
+        for(auto i = parameters.cbegin(), end = parameters.cend(); i != end; ++i)
+        {
+            auto &paramName = i.key();
+            auto &paramValue = i.value();
+            urlQuery.addQueryItem(paramName, QUrl::toPercentEncoding(paramValue));
+        }
+    }
+    if(requestSecurityType != BrokerAPIRequestSecurityType::NONE)
+    {
+        if(!associatedBrokerAccount)
+            return;
+        request.setRawHeader("X-COINEX-KEY", associatedBrokerAccount->credentials.apiKey);
+    }
+    qint64 currentDateTimeMSecsSinceEpoch = QDateTime::currentMSecsSinceEpoch();
+    request.setRawHeader("X-COINEX-TIMESTAMP", QStringLiteral("%1").arg(currentDateTimeMSecsSinceEpoch).toUtf8());
+    if(requestSecurityType == BrokerAPIRequestSecurityType::PRIVATE)
+    {
+        QString part1 = apiRESTHTTPRequestType == HTTPRequestType::GET ? "GET" : apiRESTHTTPRequestType == HTTPRequestType::POST ? "POST" : "PUT";
+        QString part2 = QStringLiteral("%1?%2").arg(requestUrl.path()).arg(urlQuery.query());
+        QString part3 = QStringLiteral("%1").arg(currentDateTimeMSecsSinceEpoch);
+        QString prepared_str = QStringLiteral("%1%2%3").arg(part1, part2, part3);
+        const QByteArray &secretKey = associatedBrokerAccount->credentials.secretKey;
+        QByteArray signed_str = QMessageAuthenticationCode::hash(prepared_str.toUtf8(), secretKey, QCryptographicHash::Sha256).toHex().toLower();
+        urlQuery.addQueryItem("X-COINEX-SIGN", signed_str);
+    }
+    requestUrl.setQuery(urlQuery);
+    request.setUrl(requestUrl);
+    // qDebug().nospace().noquote() << urlQuery.toString();
+    // qDebug().nospace().noquote() << requestUrl.path();
+    // make async request
+    QNetworkReply *reply;
+    switch (apiRESTHTTPRequestType) {
+    case HTTPRequestType::GET:
+        reply = networkAccessManager.get(request);
+        break;
+    case HTTPRequestType::POST:
+        reply = networkAccessManager.post(request, QByteArray());
+        break;
+    case HTTPRequestType::PUT:
+        reply = networkAccessManager.put(request, QByteArray());
+        break;
+    default:
+        return;
+    }
+    QObject::connect(reply, &QNetworkReply::errorOccurred, this, [=, this](QNetworkReply::NetworkError code) {
+        reply->deleteLater();
+        recordLog(Logger::Yellow, Logger::Infrastructural, QStringLiteral("Request %1 failed on network reply with code %2: %3").arg(requestDisplayName).arg(code).arg(reply->errorString()));
+        requestManager.removeRequest(requestID);
+    });
+    QObject::connect(reply, &QNetworkReply::finished, this, [=, this]() {
+        reply->deleteLater();
+        if(reply->error() != QNetworkReply::NoError)
+            return;
+        QVariant statusCodeVariant = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute);
+        if(!statusCodeVariant.isValid())
+        {
+            recordLog(Logger::Yellow, Logger::ProgrammerDebug, QStringLiteral("Request %1 network reply doesn't have http return code data").arg(requestDisplayName));
+            return;
+        }
+        int statusCode;
+        statusCode = statusCodeVariant.toInt();
+        QJsonObject errorObject;
+        QJsonDocument response = QJsonDocument::fromJson(reply->readAll());
+        if(statusCode != 200)
+        {
+            errorObject = response.object();
+        }
+        QHash<int, QPair<quint32, quint32> > returnedWeightRateLimits;
+        QHash<int, QPair<quint32, quint32> > returnedOrderRateLimits;
+        requestManager.handleResponse(chosenRESTEndpoint.url, requestID, statusCode, errorObject, response, returnedWeightRateLimits, returnedOrderRateLimits);
+    });
+    recordLog(Logger::Gray, Logger::Informational, QStringLiteral("Routed request %1 in environment %2 and market %3 through REST %4 with latency %5").arg(requestDisplayName, BrokerEnvironment::getStringRepresentation(environment), MarketType::getStringRepresentation(market), chosenRESTEndpoint.url.toDisplayString()).arg(chosenRESTEndpoint.latencyMS));
 }
 
 QUuid CoinEx::initializeNewPublicStreamEndpoint(BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market)
@@ -561,9 +804,42 @@ QUuid CoinEx::initializeNewPublicStreamEndpoint(BrokerEnvironment::BrokerEnviron
     });
     QObject::connect(&endpointSptr->webSocketConnection, &QWebSocket::binaryMessageReceived, this, [=, this](const QByteArray &message) {
         auto &endpointSptr = publicWebSocketStreams[environment][market].streamsHash[newID];
-        handleSpotPublicStreamBinaryMessageReceived(*endpointSptr, message);
+        handlePublicStreamBinaryMessageReceived(*endpointSptr, message);
     });
     openWebSocket();
+    return newID;
+}
+
+void CoinEx::handlePublicStreamBinaryMessageReceived(WebSocketPublicDataStreamEndpoint &endpoint, const QByteArray &message)
+{
+    QByteArray uncompressedMessage;
+    QCompressor::gzipDecompress(message, uncompressedMessage);
+    QJsonDocument jsonDoc = QJsonDocument::fromJson(uncompressedMessage);
+    QJsonObject jsonObject = jsonDoc.object();
+    if(jsonObject.contains("method"))
+    {
+        if(jsonObject.value("method") == "deals.update")
+        {
+            QJsonObject dataObj = jsonObject.value("data").toObject();
+            QString pairSymbol = dataObj.value("market").toString();
+            TradingPair pair {symbolToPairHash[endpoint.environment][endpoint.market][pairSymbol]};
+            QJsonArray tradesArray = dataObj.value("deal_list").toArray();
+            for(const auto &tradeJSValue : std::as_const(tradesArray))
+            {
+                QJsonObject tradeObj = tradeJSValue.toObject();
+                QSharedPointer<NewTradeReport> newTradeReport;
+                newTradeReport->time = QDateTime::fromMSecsSinceEpoch(tradeObj.value("created_at").toString().toLongLong());
+                newTradeReport->price = tradeObj.value("price").toString().toDouble();
+                newTradeReport->volume = tradeObj.value("amount").toString().toDouble();
+                newTradeReport->takerSide = tradeObj.value("side").toString() == "buy" ? OrderSide::Buy : OrderSide::Sell;
+                emit newTrade(endpoint.environment, endpoint.market, pair, newTradeReport);
+            }
+        }
+    } else if(jsonObject.contains("id"))
+    {
+        QString id = jsonObject.value("id").toString();
+        endpoint.webSocketRequestManager.handleJsonResponse(id, jsonDoc);
+    }
 }
 
 void CoinEx::attemptPublicStreamSubscriptions(const QSharedPointer<WebSocketPublicDataStreamEndpoint> &endpointSptr)
