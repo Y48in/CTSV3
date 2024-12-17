@@ -36,7 +36,6 @@
 #include "RateLimit.h"
 #include "BrokerEndpoint.h"
 #include "requestmanager.h"
-#include "CoinExSpotOrderUpdateReport.h"
 #include "RateLimit.h"
 #include "coinexspotorder.h"
 
@@ -80,6 +79,15 @@ class CoinEx : public IBroker
     CoinEx();
 public:
     ~CoinEx() {}
+    static QSharedPointer<CoinEx> instance()
+    {
+        // for multi-thread
+        // static QMutex mutex;
+        // QMutexLocker locker(&mutex);
+
+        static QSharedPointer<CoinEx> instance {new CoinEx};
+        return instance;
+    }
 
     BrokerType::BrokerTypeEnum brokerType() const;
     void requestCandleData(QObject *recipientContext, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, CandleID candleID, QDateTime startTime, QDateTime endTime, quint32 limit);

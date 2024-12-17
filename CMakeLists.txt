@@ -93,10 +93,10 @@ qt_add_qml_module(ctsBackend
     SOURCES boxmovingminimumcandleobservermodule.h boxmovingminimumcandleobservermodule.cpp
     SOURCES emacandleobservermodule.h emacandleobservermodule.cpp
     SOURCES coinex.h coinex.cpp
-    SOURCES CoinExSpotOrderUpdateReport.h
     SOURCES coinexspotorder.h coinexspotorder.cpp
     SOURCES deterministictimer.h deterministictimer.cpp
     SOURCES CoinExSpotOrderType.h
+    SOURCES coinexordermanager.h coinexordermanager.cpp
 )
 
 target_link_libraries(ctsBackend

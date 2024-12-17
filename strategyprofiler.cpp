@@ -1,5 +1,6 @@
 #include "strategyprofiler.h"
 #include "bingx.h"
+#include "coinex.h"
 
 StrategyProfiler::StrategyProfiler()
 {}
@@ -10,6 +11,9 @@ void StrategyProfiler::onNewProfitPlan(StrategyType::StrategyTypeEnum strategy, 
     switch (broker) {
     case BrokerType::BingX:
         feeRate = BingX::instance()->takerFee(environment, market);
+        break;
+    case BrokerType::CoinEx:
+        feeRate = CoinEx::instance()->takerFee(environment, market);
         break;
     default:
         return;

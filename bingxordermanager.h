@@ -13,7 +13,7 @@ class BingXOrderManager : public OrderManagerBase
 public:
     explicit BingXOrderManager(QObject *parent = nullptr);
 
-    void setBroker(QSharedPointer<IBroker> broker);
+    // void setBroker(QSharedPointer<IBroker> broker);
 
     void placeMarketBuyOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double quoteQuantity);
     void placeMarketSellOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double baseQuantity);
@@ -21,7 +21,7 @@ public:
 signals:
 
 private:
-    QWeakPointer<BingX> m_broker;
+    QSharedPointer<BingX> m_broker {BingX::instance()};
 };
 
 #endif // BINGXORDERMANAGER_H

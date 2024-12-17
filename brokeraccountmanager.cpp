@@ -1,5 +1,6 @@
 #include "brokeraccountmanager.h"
 #include "bingxordermanager.h"
+#include "coinexordermanager.h"
 
 BrokerAccountManager::BrokerAccountManager(QObject *parent)
     : QObject{parent}
@@ -34,13 +35,18 @@ void BrokerAccountManager::setBrokerType(const BrokerType::BrokerTypeEnum &newBr
     case BrokerType::BingX:
     {
         orderManager.reset(new BingXOrderManager);
-        if(broker)
-            orderManager->setBroker(broker);
+    }
+    break;
+    case BrokerType::CoinEx:
+    {
+        orderManager.reset(new CoinExOrderManager);
     }
     break;
     default:
         break;
     }
+    // if(broker)
+    //     orderManager->setBroker(broker);
 }
 
 BrokerEnvironment::BrokerEnvironmentEnum BrokerAccountManager::environment() const
@@ -56,9 +62,9 @@ void BrokerAccountManager::setEnvironment(const BrokerEnvironment::BrokerEnviron
 void BrokerAccountManager::setBrokerObject(QSharedPointer<IBroker> brokerSptr)
 {
     broker = brokerSptr;
-    // not needed. placed for easier debug if we change code (you will know better what the problem is if something doesn't work, rather than the program crashing)
-    if(orderManager)
-        orderManager->setBroker(brokerSptr);
+    // // not needed. placed for easier debug if we change code (you will know better what the problem is if something doesn't work, rather than the program crashing)
+    // if(orderManager)
+    //     orderManager->setBroker(brokerSptr);
 }
 
 void BrokerAccountManager::setPriceTrackers(QHash<MarketType::MarketTypeEnum, QSharedPointer<PriceTracker> > priceTrackers)

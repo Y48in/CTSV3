@@ -6,25 +6,22 @@ BingXOrderManager::BingXOrderManager(QObject *parent)
 {
 }
 
-void BingXOrderManager::setBroker(QSharedPointer<IBroker> broker)
-{
-    auto bingXSptr = broker.dynamicCast<BingX>();
-    if(!bingXSptr)
-        return;
-    m_broker = bingXSptr;
-}
+// void BingXOrderManager::setBroker(QSharedPointer<IBroker> broker)
+// {
+//     auto bingXSptr = broker.dynamicCast<BingX>();
+//     if(!bingXSptr)
+//         return;
+//     m_broker = bingXSptr;
+// }
 
 void BingXOrderManager::placeMarketBuyOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double quoteQuantity)
 {
     // TODO: this is a hotfix. remove it and check in spotmarketmanager instead
     if(pair.quoteCurrency == CurrencyName::USDT && quoteQuantity < 1.00)
         return;
-    auto brokerSptr = m_broker.lock();
-    if(!brokerSptr)
+    if(!m_broker->isTradeable(pair))
         return;
-    if(!brokerSptr->isTradeable(pair))
-        return;
-    double pairPriceStep = brokerSptr->pairPriceStep(pair);
+    double pairPriceStep = m_broker->pairPriceStep(pair);
     quoteQuantity = std::floor(quoteQuantity/pairPriceStep)*pairPriceStep;
     if(quoteQuantity == 0)
         return;
@@ -33,17 +30,14 @@ void BingXOrderManager::placeMarketBuyOrder(BrokerEnvironment::BrokerEnvironment
     spotOrder->side = OrderSide::Buy;
     spotOrder->type = BingXSpotOrderType::Market;
     spotOrder->quoteOrderQuantity = quoteQuantity;
-    brokerSptr->placeSpotOrder(environment, credentials, spotOrder);
+    m_broker->placeSpotOrder(environment, credentials, spotOrder);
 }
 
 void BingXOrderManager::placeMarketSellOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double baseQuantity)
 {
-    auto brokerSptr = m_broker.lock();
-    if(!brokerSptr)
+    if(!m_broker->isTradeable(pair))
         return;
-    if(!brokerSptr->isTradeable(pair))
-        return;
-    double pairBaseQuantityStep = brokerSptr->pairBaseQuantityStep(pair);
+    double pairBaseQuantityStep = m_broker->pairBaseQuantityStep(pair);
     baseQuantity = std::floor(baseQuantity/pairBaseQuantityStep)*pairBaseQuantityStep;
     if(baseQuantity == 0)
         return;
@@ -52,5 +46,5 @@ void BingXOrderManager::placeMarketSellOrder(BrokerEnvironment::BrokerEnvironmen
     spotOrder->side = OrderSide::Sell;
     spotOrder->type = BingXSpotOrderType::Market;
     spotOrder->quantity = baseQuantity;
-    brokerSptr->placeSpotOrder(environment, credentials, spotOrder);
+    m_broker->placeSpotOrder(environment, credentials, spotOrder);
 }

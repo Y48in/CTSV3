@@ -3,7 +3,9 @@
 
 #include <QObject>
 
-#include "IBroker.h"
+// #include "IBroker.h"
+#include "BrokerEnvironment.h"
+#include "BrokerAccountCredentials.h"
 #include "TradingPair.h"
 
 class OrderManagerBase : public QObject
@@ -12,7 +14,7 @@ class OrderManagerBase : public QObject
 public:
     explicit OrderManagerBase(QObject *parent = nullptr);
 
-    virtual void setBroker(QSharedPointer<IBroker> broker) = 0;
+    // virtual void setBroker(QSharedPointer<IBroker> broker) = 0;
 
     virtual void placeMarketBuyOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double quoteQuantity) = 0;
     virtual void placeMarketSellOrder(BrokerEnvironment::BrokerEnvironmentEnum environment, const BrokerAccountCredentials &credentials, const TradingPair &pair, double baseQuantity) = 0;
