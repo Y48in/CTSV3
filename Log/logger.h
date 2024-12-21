@@ -81,7 +81,7 @@ private:
     QFile logFile;
     QTextStream logStream;
     bool m_announceToConsole {true};
-    bool m_announceGrayMessages {false};
+    bool m_announceGrayMessages {true};
     bool m_recordGrayMessages {false};
 
 };

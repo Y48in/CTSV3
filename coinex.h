@@ -116,7 +116,7 @@ private:
         m_logger->recordLog(Logger::LogDetails("CoinEx", severity, category, message));
     }
     RequestManager requestManager {this};
-    quint64 idInteger {0};
+    qint64 idInteger {0};
     inline QString fetchUniqueID()
     {
         return QStringLiteral("%1").arg(++idInteger);
@@ -130,7 +130,7 @@ private:
         QSharedPointer<RateLimit> messageRateLimit;
         RequestManager webSocketRequestManager;
     };
-    static constexpr int webSocketStreamMessageLimitIntervalMS {1000};
+    static constexpr int webSocketStreamMessageLimitIntervalMS {3000};
     static constexpr quint32 webSocketStreamMessageLimitAmount {9};
     template<typename T>
     struct SubscriptionDetails {
@@ -166,7 +166,7 @@ private:
     };
     QHash<BrokerEnvironment::BrokerEnvironmentEnum, QHash<BrokerAccountCredentials, QSharedPointer<BrokerAccountDetails> > > managedBrokerAccounts;
     void handlePrivateStreamBinaryMessageReceived(const QSharedPointer<BrokerAccountDetails> &account, MarketType::MarketTypeEnum market, const QByteArray &message);
-    void sendWebSocketRequest(QHash<QString, QString> params, std::function<void (QJsonDocument)> responseHandler, WebSocketEndpoint &webSocketEndpointObject);
+    void sendWebSocketRequest(QJsonObject jsonObj, std::function<void (QJsonDocument)> responseHandler, WebSocketEndpoint &webSocketEndpointObject);
     inline QSharedPointer<BrokerAccountDetails>& createAndReturnBrokerAccountObject(BrokerEnvironment::BrokerEnvironmentEnum environment, BrokerAccountCredentials credentials);
     void prepareAndSendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (int, QJsonObject, QJsonDocument)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount = QSharedPointer<BrokerAccountDetails>(), quint32 orderRateCount = 0, int timeout = -1);
     void sendAPIRequest(QObject *requester, BrokerEnvironment::BrokerEnvironmentEnum environment, MarketType::MarketTypeEnum market, QString requestDisplayName, QString apiRESTRequestEndpoint, HTTPRequestType::HTTPRequestTypeEnum apiRESTHTTPRequestType, QString apiWebSocketRequestMethod, QMap<QString, QString> parameters, BrokerAPIRequestSecurityType::BrokerAPIRequestSecurityTypeEnum requestSecurityType, std::function<void (QUrl, int, QJsonObject, QJsonDocument, QHash<int, QPair<quint32, quint32> >, QHash<int, QPair<quint32, quint32> >)> responseHandler, QSharedPointer<BrokerAccountDetails> associatedBrokerAccount = QSharedPointer<BrokerAccountDetails>(), quint32 orderRateCount = 0, int timeout = -1);
